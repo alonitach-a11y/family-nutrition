@@ -15,7 +15,7 @@ test('adult deficit, macros and slots add up', () => {
   assert.ok(p.weeks > 0);
 });
 test('a teen never gets a deficit', () => {
-  for (const goal of ['lose', 'recomp', 'muscle', 'gain']) assert.ok(Calc.plan({ ...teen, goal, targetWeight: 55 }).error);
+  for (const goal of ['lose', 'recomp', 'gain']) assert.ok(Calc.plan({ ...teen, goal, targetWeight: 55 }).error);
   const p = Calc.plan(teen);
   assert.ok(p.kcal >= p.tdee - 5);
   assert.ok(Calc.plan({ ...teen, manualKcal: 1500 }).error);
@@ -48,4 +48,10 @@ test('weekly summary judges only full days', () => {
   assert.strictEqual(w.days[0].key, '2026-12-20');
   const same = Calc.week({ '2026-12-20': { eaten: full(2000).eaten, target: 2000, tdee: 2000 } }, new Date(2026, 11, 20), {});
   assert.strictEqual(same.target, 1);
+});
+
+test('a teen can build muscle with a modest surplus', () => {
+  const p = Calc.plan({ ...teen, goal: 'muscle' });
+  assert.ok(p.kcal - p.tdee >= 240 && p.kcal - p.tdee <= 260);
+  assert.strictEqual(p.protein, Math.round(60 * 1.4));
 });

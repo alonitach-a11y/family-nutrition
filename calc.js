@@ -10,11 +10,11 @@
   const GOALS = {
     lose: { name: 'ירידה במשקל', protein: 1.6, adultOnly: true },
     recomp: { name: 'חיטוב', protein: 2.0, adultOnly: true },
-    muscle: { name: 'בניית שריר', protein: 1.8, adultOnly: true },
+    muscle: { name: 'בניית שריר', protein: 1.8, teenProtein: 1.4 },
     gain: { name: 'עלייה במשקל', protein: 1.6, adultOnly: true },
     maintain: { name: 'שמירה על המשקל', protein: 1.2 },
     healthy: { name: 'תזונה מאוזנת', protein: 1.2 },
-    strength: { name: 'חיזוק וכושר', protein: 1.4 },
+    strength: { name: 'חיזוק וכושר', protein: 1.4, teenProtein: 1.4 },
   };
   const ACTIVITY = {
     low: { name: 'כמעט בלי פעילות', adult: 1.2, boy: 1.0, girl: 1.0 },
@@ -81,11 +81,13 @@
       kcal = p.manualKcal;
       notes.push('היעד הוזן ידנית לפי איש מקצוע');
     }
+    if (teen && p.goal === 'muscle')
+      notes.push('לבניית שריר בגיל הזה: אימוני כוח בהדרכה, שינה ואוכל רגיל. בלי תוספים בלי אישור רופא');
     kcal = Math.round(kcal / 10) * 10;
 
     // Protein by body weight, capped at the BMI 27 weight so it does not inflate.
     const refWeight = Math.min(p.weight, 27 * Math.pow(p.height / 100, 2));
-    const protein = Math.round(refWeight * (teen && p.goal !== 'strength' ? 1.0 : GOALS[p.goal].protein));
+    const protein = Math.round(refWeight * (teen ? GOALS[p.goal].teenProtein ?? 1.0 : GOALS[p.goal].protein));
     const fat = Math.round((kcal * 0.3) / 9);
     const carbs = Math.round((kcal - protein * 4 - fat * 9) / 4);
 
