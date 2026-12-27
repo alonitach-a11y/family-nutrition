@@ -33,6 +33,7 @@
         <label class="check"><input type="checkbox" name="medical" ${p.medical ? 'checked' : ''}>הריון, הנקה או מצב רפואי שמשפיע על התזונה</label>
         <label class="check"><input type="checkbox" name="hasManual" ${p.manualKcal ? 'checked' : ''}>רופא או דיאטנית קבעו לי יעד קלורי</label>
         ${num('manualKcal', 'היעד שנקבע (קלוריות ליום)', p.manualKcal, 'data-manual')}
+        ${window.PHOTO_URL ? `<label>קוד משפחתי לצילום אוכל (לא חובה)<input name="familyCode" value="${esc(state.familyCode || '')}" autocomplete="off" autocapitalize="off"></label>` : ''}
         <p class="warn" role="alert"></p>
         <div class="actions"><button>שמירה</button>
           ${state.profile ? '<button type="button" class="ghost" data-cancel>ביטול</button>' : ''}</div>
@@ -61,6 +62,7 @@
       };
       const result = Calc.plan(next);
       if (result.error) { form.querySelector('.warn').textContent = result.error; return; }
+      if (el.familyCode) state.familyCode = el.familyCode.value.trim();
       state.profile = next; save(); dayView();
     };
     const cancel = form.querySelector('[data-cancel]');
@@ -178,6 +180,7 @@
     const logged = day.eaten[slot.id];
     dialog.innerHTML = `<h2>${slot.name}</h2>
       <label>מה אכלת? (לא חובה)<textarea rows="2" placeholder="למשל: 2 ביצים, פרוסת לחם וסלט">${esc(day.text?.[slot.id] || '')}</textarea></label>
+      ${window.PHOTO_URL ? `<label class="camera">📷 צילום הארוחה<input data-photo type="file" accept="image/*"></label>` : ''}
       <div data-found class="muted" aria-live="polite"></div>
       <div class="pair"><label>קלוריות<input class="number" type="text" inputmode="numeric" value="${logged ?? slot.kcal}"></label>
       <label>חלבון (גרם)<input data-protein class="number" type="text" inputmode="numeric"
@@ -186,7 +189,7 @@
       <div class="actions"><button data-ok>שמירה</button><button class="ghost" data-close>ביטול</button></div>
       ${logged !== undefined ? '<div class="actions"><button class="ghost" data-undo>לא אכלתי</button></div>' : ''}`;
     const done = () => { save(); dialog.close(); openSlot = undefined; dayView(); };
-    const [kcalInput, proteinInput] = dialog.querySelectorAll('input');
+    const [kcalInput, proteinInput] = dialog.querySelectorAll('input.number');
     // Protein follows the calories until the user types their own value.
     let ownProtein = day.protein?.[slot.id] !== undefined
       && day.protein[slot.id] !== estimateProtein(slot, logged);
@@ -207,6 +210,28 @@
       proteinInput.value = r.items.length ? r.protein : estimateProtein(slot, Number(kcalInput.value));
     };
     if (textInput.value) describe();
+    let photoNames = '';
+    const photoInput = dialog.querySelector('[data-photo]');
+    if (photoInput) photoInput.onchange = async () => {
+      const file = photoInput.files[0];
+      photoInput.value = '';
+      if (!file) return;
+      if (!state.familyCode) { found.textContent = 'כדי לצלם צריך להזין קוד משפחתי ב"פרטים"'; return; }
+      found.textContent = 'מנתח את התמונה…';
+      try {
+        const r = await Photo.analyze(file, textInput.value.trim(), state.familyCode);
+        if (!found.isConnected) return; // the sheet was closed or reopened meanwhile
+        if (!r.items.length) { found.textContent = 'לא זיהיתי אוכל בתמונה'; return; }
+        found.innerHTML = r.items.map((i) => `<div>${esc(i.name)}, ${Math.round(i.grams)} ג׳: ${Math.round(i.kcal)} קל׳, ${Math.round(i.protein)} ג׳ חלבון</div>`).join('')
+          + '<p class="warn">הערכה מתמונה. בדקו ותקנו לפני השמירה.</p>';
+        kcalInput.value = r.kcal;
+        proteinInput.value = r.protein;
+        ownProtein = true;
+        photoNames = r.items.map((i) => i.name).join(', ');
+      } catch (error) {
+        if (found.isConnected) found.textContent = error.name === 'Error' ? error.message : 'אין חיבור לשרת הצילום. נסו שוב';
+      }
+    };
     // Touching a number selects all of it, so typing replaces it.
     for (const input of [kcalInput, proteinInput]) {
       input.onfocus = () => setTimeout(() => input.select(), 50);
@@ -218,7 +243,7 @@
       const g = Math.round(Number(proteinInput.value));
       if (proteinInput.value === '' || !(g >= 0 && g <= 400)) { dialog.querySelector('.warn').textContent = 'חלבון צריך להיות בין 0 ל־400 גרם'; return; }
       day.eaten[slot.id] = v; (day.protein ||= {})[slot.id] = g;
-      (day.text ||= {})[slot.id] = textInput.value.trim(); done();
+      (day.text ||= {})[slot.id] = textInput.value.trim() || photoNames; done();
     };
     dialog.querySelector('[data-close]').onclick = () => dialog.close();
     const undo = dialog.querySelector('[data-undo]');
