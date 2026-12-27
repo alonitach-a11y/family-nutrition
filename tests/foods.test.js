@@ -22,8 +22,13 @@ test('negation and unknown words', () => {
 });
 
 test('long food names', () => {
-  assert.deepStrictEqual(got('נס קפה עם חלב וחתיכת עוגת תפוחים ללא קמח וללא סוכר'), [['קפה עם חלב', 220], ['עוגת תפוחים ללא קמח וללא סוכר', 90]]);
-  assert.deepStrictEqual(got('2 חתיכות עוגת תפוחים בלי קמח ובלי סוכר'), [['עוגת תפוחים ללא קמח וללא סוכר', 180]]);
+  assert.deepStrictEqual(got('נס קפה עם חלב וחתיכת עוגת תפוחים ללא קמח וללא סוכר'), [['קפה עם חלב', 220], ['עוגת תפוחים ללא קמח וללא סוכר', 83]]);
+  assert.deepStrictEqual(got('2 חתיכות עוגת תפוחים בלי קמח ובלי סוכר'), [['עוגת תפוחים ללא קמח וללא סוכר', 166]]);
   assert.deepStrictEqual(got('עוגת תפוחים'), [['עוגת תפוחים', 90]]);
   assert.deepStrictEqual(estimate('נס קפה עם חלב וחתיכת עוגת תפוחים ללא קמח וללא סוכר').unknown, []);
+});
+
+test('family apple cake', () => {
+  const r = estimate('חתיכת עוגת תפוחים שלי');
+  assert.deepStrictEqual([r.kcal, r.protein, r.unknown], [144, 4, []]);
 });
