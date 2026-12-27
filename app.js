@@ -33,7 +33,9 @@
         <label class="check"><input type="checkbox" name="medical" ${p.medical ? 'checked' : ''}>הריון, הנקה או מצב רפואי שמשפיע על התזונה</label>
         <label class="check"><input type="checkbox" name="hasManual" ${p.manualKcal ? 'checked' : ''}>רופא או דיאטנית קבעו לי יעד קלורי</label>
         ${num('manualKcal', 'היעד שנקבע (קלוריות ליום)', p.manualKcal, 'data-manual')}
-        ${window.PHOTO_URL ? `<label>קוד משפחתי לצילום אוכל (לא חובה)<input name="familyCode" value="${esc(state.familyCode || '')}" autocomplete="off" autocapitalize="off"></label>` : ''}
+        ${window.PHOTO_URL ? `<label for="familyCode">קוד משפחתי לצילום אוכל (לא חובה)</label>
+        <div class="secret"><input id="familyCode" name="familyCode" type="password" value="${esc(state.familyCode || '')}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <button type="button" class="ghost" data-reveal aria-pressed="false">הצגה</button></div>` : ''}
         <p class="warn" role="alert"></p>
         <div class="actions"><button>שמירה</button>
           ${state.profile ? '<button type="button" class="ghost" data-cancel>ביטול</button>' : ''}</div>
@@ -50,6 +52,13 @@
       form.querySelector('[data-manual]').hidden = !el.hasManual.checked;
     };
     form.addEventListener('input', sync);
+    const reveal = form.querySelector('[data-reveal]');
+    if (reveal) reveal.onclick = () => {
+      const show = el.familyCode.type === 'password';
+      el.familyCode.type = show ? 'text' : 'password';
+      reveal.textContent = show ? 'הסתרה' : 'הצגה';
+      reveal.setAttribute('aria-pressed', show);
+    };
     sync();
     form.onsubmit = (e) => {
       e.preventDefault();

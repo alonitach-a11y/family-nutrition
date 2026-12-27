@@ -57,3 +57,5 @@ dialog:focus { outline:none; }
 .train:disabled { visibility:hidden; }
 .camera { display:flex; justify-content:center; align-items:center; min-height:50px; border-radius:14px; background:var(--soft); color:var(--text); font-size:17px; font-weight:600; position:relative; }
 .camera input { position:absolute; inset:0; opacity:0; margin:0; }
+.secret { display:flex; gap:8px; align-items:stretch; margin:4px 0 12px; }
+.secret input { margin:0; flex:1; min-width:0; } .secret button { flex:none; min-width:80px; }
