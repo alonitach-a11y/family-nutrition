@@ -32,3 +32,8 @@ test('family apple cake', () => {
   const r = estimate('חתיכת עוגת תפוחים שלי');
   assert.deepStrictEqual([r.kcal, r.protein, r.unknown], [144, 4, []]);
 });
+
+test('instant coffee spellings', () => {
+  for (const t of ['נסקפה', 'נס קפה', 'כוס נס']) assert.strictEqual(estimate(t).items[0].name, 'קפה', t);
+  for (const t of ['נסקפה עם חלב', 'נס עם חלב']) assert.deepStrictEqual(got(t), [['קפה עם חלב', 220]], t);
+});
