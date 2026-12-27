@@ -67,3 +67,5 @@ dialog:focus { outline:none; }
 .chart polyline { fill:none; stroke:var(--accent); stroke-width:3; stroke-linejoin:round; }
 .chart circle { fill:var(--accent); }
 .chart .goal { stroke:var(--muted); stroke-width:1.5; stroke-dasharray:5 4; }
+.meal.skipped .head { opacity:.65; }
+.day small { display:block; font-size:13px; }

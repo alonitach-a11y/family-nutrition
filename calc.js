@@ -131,7 +131,8 @@
         result[status]++;
       }
       const reached = values.length > 0 && total >= (saved.target ?? plan.kcal) - 50;
-      result.days.push({ key, date: d, total, status, reached });
+      const skipped = ['breakfast', 'lunch', 'dinner'].some((id) => saved?.skipped?.[id]);
+      result.days.push({ key, date: d, total, status, reached, skipped });
     }
     if (full) result.average = Math.round(sum / full);
     result.full = full;

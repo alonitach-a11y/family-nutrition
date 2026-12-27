@@ -75,3 +75,10 @@ test('a new weight moves the target, and reaching the goal switches to maintenan
   assert.deepStrictEqual([done.reached, done.profile.goal], [true, 'maintain']);
   assert.ok(Calc.updateWeight(adult, 20).error);
 });
+
+test('a skipped main meal counts as 0 and is flagged', () => {
+  const date = new Date(2026, 11, 27);
+  const days = { '2026-12-27': { eaten: { breakfast: 500, lunch: 0, dinner: 600 }, skipped: { lunch: true } } };
+  const day = Calc.week(days, date, Calc.plan(adult)).days[0];
+  assert.deepStrictEqual([day.status, day.total, day.skipped], ['deficit', 1100, true]);
+});
