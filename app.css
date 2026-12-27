@@ -1,5 +1,7 @@
 :root { --bg:#f2f5f3; --card:#fff; --text:#14211a; --muted:#55665d; --accent:#1b6e4a; --on-accent:#fff; --soft:#e4f1ea; --track:#e3e9e5; --line:#dde5e0; --warn:#944708; --protein:#2f62c9; }
-@media (prefers-color-scheme: dark) { :root { --bg:#0b100d; --card:#161e19; --text:#ecf3ee; --muted:#a3b4aa; --accent:#57c795; --on-accent:#062b1a; --soft:#1d3327; --track:#26332c; --line:#2b3a32; --warn:#f0a35e; --protein:#86aaff; } }
+:root { color-scheme:light; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme=light]) { color-scheme:dark; --bg:#0b100d; --card:#161e19; --text:#ecf3ee; --muted:#a3b4aa; --accent:#57c795; --on-accent:#062b1a; --soft:#1d3327; --track:#26332c; --line:#2b3a32; --warn:#f0a35e; --protein:#86aaff; } }
+:root[data-theme=dark] { color-scheme:dark; --bg:#0b100d; --card:#161e19; --text:#ecf3ee; --muted:#a3b4aa; --accent:#57c795; --on-accent:#062b1a; --soft:#1d3327; --track:#26332c; --line:#2b3a32; --warn:#f0a35e; --protein:#86aaff; }
 * { box-sizing:border-box; }
 body { margin:0; background:var(--bg); color:var(--text); font:17px/1.45 -apple-system, BlinkMacSystemFont, sans-serif; }
 main { max-width:520px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 32px); }
@@ -69,3 +71,8 @@ dialog:focus { outline:none; }
 .chart .goal { stroke:var(--muted); stroke-width:1.5; stroke-dasharray:5 4; }
 .meal.skipped .head { opacity:.65; }
 .day small { display:block; font-size:13px; }
+.themes { border:0; margin:0 0 12px; padding:0; display:flex; gap:8px; }
+.themes legend { padding:0; margin-bottom:4px; }
+.themes button { flex:1; min-height:56px; background:var(--soft); color:var(--text); font-size:14px; }
+.themes button span { display:block; font-size:22px; }
+.themes button[aria-pressed=true] { background:var(--accent); color:var(--on-accent); }

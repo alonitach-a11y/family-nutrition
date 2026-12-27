@@ -4,6 +4,12 @@
   const dialog = document.getElementById('dialog');
   let state = load();
   let openSlot; // meal card the user tapped open
+  const THEMES = { auto: ['📱', 'אוטומטי'], light: ['☀️', 'בהיר'], dark: ['🌙', 'כהה'] };
+  // "auto" leaves the choice to the phone's appearance setting.
+  const applyTheme = () => {
+    if (state.theme && state.theme !== 'auto') document.documentElement.dataset.theme = state.theme;
+    else delete document.documentElement.dataset.theme;
+  };
 
   function load() {
     try { return JSON.parse(localStorage.getItem(KEY)) || { profile: null, days: {} }; }
@@ -23,6 +29,9 @@
       `<label ${extra}>${label}<input name="${name}" type="number" inputmode="decimal" step="any" value="${value ?? ''}"></label>`;
     app.innerHTML = `<h1>הפרטים שלי</h1>
       <form class="card" novalidate>
+        <fieldset class="themes"><legend>תצוגה</legend>
+          ${Object.entries(THEMES).map(([id, [icon, label]]) => `<button type="button" data-theme-choice="${id}"
+            aria-pressed="${(state.theme || 'auto') === id}"><span aria-hidden="true">${icon}</span>${label}</button>`).join('')}</fieldset>
         <label>שם<input name="name" value="${esc(p.name || '')}" autocomplete="given-name"></label>
         <label>מין<select name="sex"><option value="">בחירה…</option>
           ${options({ f: { name: 'נקבה' }, m: { name: 'זכר' } }, p.sex)}</select></label>
@@ -52,6 +61,13 @@
       form.querySelector('[data-manual]').hidden = !el.hasManual.checked;
     };
     form.addEventListener('input', sync);
+    const choices = form.querySelectorAll('[data-theme-choice]');
+    choices.forEach((button) => {
+      button.onclick = () => {
+        state.theme = button.dataset.themeChoice; save(); applyTheme();
+        choices.forEach((b) => b.setAttribute('aria-pressed', b === button));
+      };
+    });
     const reveal = form.querySelector('[data-reveal]');
     if (reveal) reveal.onclick = () => {
       const show = el.familyCode.type === 'password';
@@ -350,5 +366,6 @@
     if (!document.hidden && !dialog.open && app.querySelector('[data-edit]')) dayView();
   });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  applyTheme();
   dayView();
 })();
