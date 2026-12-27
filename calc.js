@@ -130,7 +130,8 @@
         else status = 'target';
         result[status]++;
       }
-      result.days.push({ key, date: d, total, status });
+      const reached = values.length > 0 && total >= (saved.target ?? plan.kcal) - 50;
+      result.days.push({ key, date: d, total, status, reached });
     }
     if (full) result.average = Math.round(sum / full);
     result.full = full;

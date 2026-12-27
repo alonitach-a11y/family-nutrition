@@ -55,3 +55,9 @@ test('a teen can build muscle with a modest surplus', () => {
   assert.ok(p.kcal - p.tdee >= 240 && p.kcal - p.tdee <= 260);
   assert.strictEqual(p.protein, Math.round(60 * 1.4));
 });
+
+test('reaching the target counts even on a partly logged day', () => {
+  const w = Calc.week({ '2026-12-20': { eaten: { breakfast: 2960 }, target: 3000 }, '2026-12-21': { eaten: { breakfast: 2000 }, target: 3000 } },
+    new Date(2026, 11, 20), { kcal: 3000, tdee: 2750 });
+  assert.deepStrictEqual(w.days.slice(0, 3).map((d) => d.reached), [true, false, false]);
+});

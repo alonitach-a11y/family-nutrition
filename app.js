@@ -134,18 +134,21 @@
     const w = Calc.week(state.days, date, plan);
     const short = (d) => `${d.getDate()}.${d.getMonth() + 1}`;
     const count = (n, label, type) => `<div class="${type}"><b>${n}</b>${label}</div>`;
+    const building = plan.teen && state.profile.goal === 'muscle';
     app.innerHTML = `<header><div><p>${short(w.days[0].date)}–${short(w.days[6].date)}</p><h1>סיכום שבועי</h1></div>
         <button class="ghost" data-back>חזרה</button></header>
       <div class="actions weeks"><button class="ghost" data-prev>שבוע קודם</button>
         <button class="ghost" data-nextweek ${offset === 0 ? 'disabled' : ''}>שבוע הבא</button></div>
       ${plan.teen ? '' : `<section class="counts">${count(w.deficit, 'בגירעון', 'deficit')}${count(w.target, 'ביעד', 'target')}${count(w.over, 'חריגות', 'over')}</section>`}
+      ${building ? `<section class="counts single">${count(w.days.filter((d) => d.reached).length, 'ימים שהגעת ליעד', 'deficit')}</section>` : ''}
       <section class="card">
         <p>${w.full} מתוך 7 ימים עם רישום מלא${w.average === null ? '' : ` · ממוצע ${w.average} קל׳`}</p>
         ${w.days.map((d) => {
-          const status = plan.teen && ['deficit', 'target', 'over'].includes(d.status) ? 'target' : d.status;
+          const reached = building && d.reached;
+          const status = reached || (plan.teen && ['deficit', 'target', 'over'].includes(d.status)) ? 'target' : d.status;
           return `<div class="row day"><span>${d.date.toLocaleDateString('he-IL', { weekday: 'long' })} ${short(d.date)}</span>
             <span class="muted">${d.total ? `${d.total} קל׳` : ''}</span>
-            <span class="tag ${status}">${plan.teen && status === 'target' ? '✓ נרשם' : STATUS[status]}</span></div>`;
+            <span class="tag ${status}">${reached ? '✓ הגעת ליעד' : plan.teen && status === 'target' ? '✓ נרשם' : STATUS[status]}</span></div>`;
         }).join('')}
       </section>
       <p class="muted">יום נספר רק כשסומנו בוקר, צהריים וערב. אם דילגתם על ארוחה, סמנו אותה עם 0.${plan.teen ? '' : ' "בגירעון" הוא פחות ממה שהגוף צורך לפי ההערכה, בלי לעבור את היעד.'}</p>`;
