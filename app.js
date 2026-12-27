@@ -3,6 +3,7 @@
   const app = document.getElementById('app');
   const dialog = document.getElementById('dialog');
   let state = load();
+  let openSlot; // meal card the user expanded; unset means the next meal
 
   function load() {
     try { return JSON.parse(localStorage.getItem(KEY)) || { profile: null, days: {} }; }
@@ -82,37 +83,48 @@
       : plan.teen ? `נאכלו היום ${total} קלוריות` : `חריגה של ${-left} קלוריות`;
     const history = Object.keys(state.days).filter((k) => k !== dateKey() && Object.keys(state.days[k].eaten).length)
       .sort().reverse().slice(0, 7);
-    app.innerHTML = `<div class="row"><h1>${state.profile.name ? `היום של ${esc(state.profile.name)}` : 'היום שלי'}</h1>
-        <button class="ghost" data-edit>פרטים</button></div>
-      <section class="card">
-        <div class="big">${total} <span class="muted">מתוך ${plan.kcal} קל׳</span></div>
-        <div class="bar"><i style="width:${Math.min(100, (total / plan.kcal) * 100)}%"></i></div>
-        <div>${status}</div>
+    const next = plan.slots.find((x) => day.eaten[x.id] === undefined);
+    const open = openSlot ?? next?.id;
+    const date = new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
+    app.innerHTML = `<header><div><p>${date}</p>
+          <h1>${state.profile.name ? `היום של ${esc(state.profile.name)}` : 'היום שלי'}</h1></div>
+        <button class="ghost" data-edit>פרטים</button></header>
+      <section class="card summary">
+        <div class="ring" style="--p:${Math.min(100, (total / plan.kcal) * 100)}" role="img" aria-label="${total} מתוך ${plan.kcal} קלוריות">
+          <div><div class="big">${total}</div><span class="muted">מתוך ${plan.kcal} קל׳</span></div></div>
+        <p><b>${status}</b></p>
         <div class="row protein"><b>חלבון</b><span>${protein} מתוך ${plan.protein} ג׳</span></div>
         <div class="bar"><i style="width:${Math.min(100, (protein / plan.protein) * 100)}%"></i></div>
-        <p class="muted">יעד יומי</p>
-        <div class="macros"><div><b>${plan.protein} ג׳</b><br>חלבון</div>
-          <div><b>${plan.carbs} ג׳</b><br>פחמימות</div><div><b>${plan.fat} ג׳</b><br>שומן</div></div>
-        ${plan.weeks ? `<p class="muted">להגעה למשקל המטרה: כ־${plan.weeks} שבועות (הערכה).</p>` : ''}
+        <div class="muted">יעד יומי: פחמימות ${plan.carbs} ג׳ · שומן ${plan.fat} ג׳</div>
+        ${plan.weeks ? `<div class="muted">למשקל המטרה: כ־${plan.weeks} שבועות (הערכה)</div>` : ''}
         ${plan.notes.map((t) => `<p class="warn">${t}</p>`).join('')}
       </section>
+      <h3>הארוחות של היום</h3>
       ${plan.slots.map((s) => {
         const ate = day.eaten[s.id];
-        return `<section class="card ${ate !== undefined ? 'done' : ''}" data-slot="${s.id}">
-          <div class="row"><h2>${s.name}</h2><b>${ate !== undefined ? `✓ ${ate}` : s.kcal} קל׳</b></div>
-          <div class="muted">חלבון ${ate !== undefined ? proteinOf(s) : s.protein} ג׳ · פחמימות ${s.carbs} ג׳ · שומן ${s.fat} ג׳</div>
-          <div class="actions"><button data-eat>${ate !== undefined ? 'עריכה' : 'אכלתי'}</button>
-            <button class="ghost" data-idea>רעיון לארוחה</button></div></section>`;
+        const done = ate !== undefined;
+        return `<section class="card meal ${done ? 'done' : ''} ${s.id === next?.id ? 'next' : ''}" data-slot="${s.id}">
+          <div class="head">
+            <button class="title" data-toggle aria-expanded="${open === s.id}"><b>${s.name}</b>
+              <span>${done ? `${ate} קל׳ · ${proteinOf(s)} ג׳ חלבון` : `${plan.teen ? 'כ־' : 'עד '}${s.kcal} קל׳ · ${s.protein} ג׳ חלבון`}</span></button>
+            <button class="round" data-eat aria-label="${done ? 'עריכת' : 'סימון'} ${s.name}">${done ? '✓' : '+'}</button>
+          </div>
+          <div ${open === s.id ? '' : 'hidden'}>
+            <p class="muted">הקצאה: חלבון ${s.protein} ג׳ · פחמימות ${s.carbs} ג׳ · שומן ${s.fat} ג׳</p>
+            <div class="actions"><button data-eat>${done ? 'עריכה' : 'אכלתי'}</button>
+              <button class="ghost" data-idea>רעיון לארוחה</button></div>
+          </div></section>`;
       }).join('')}
-      ${history.length ? `<section class="card"><h2>ימים קודמים</h2>${history.map((k) => {
+      ${history.length ? `<h3>ימים קודמים</h3><section class="card">${history.map((k) => {
         const d = state.days[k];
         return `<div class="row"><span>${k.split('-').reverse().join('.')}</span><span>${Object.values(d.eaten).reduce((a, b) => a + b, 0)} / ${d.target} קל׳</span></div>`;
       }).join('')}</section>` : ''}`;
     app.querySelector('[data-edit]').onclick = profileView;
     for (const card of app.querySelectorAll('[data-slot]')) {
       const slot = plan.slots.find((s) => s.id === card.dataset.slot);
-      card.querySelector('[data-eat]').onclick = () => eatDialog(slot);
+      card.querySelectorAll('[data-eat]').forEach((button) => { button.onclick = () => eatDialog(slot); });
       card.querySelector('[data-idea]').onclick = () => ideaDialog(slot, Math.floor(Math.random() * 100));
+      card.querySelector('[data-toggle]').onclick = () => { openSlot = open === slot.id ? '' : slot.id; dayView(); };
     }
   }
 
@@ -124,13 +136,13 @@
     dialog.innerHTML = `<h2>${slot.name}</h2>
       <label>מה אכלת? (לא חובה)<textarea rows="2" placeholder="למשל: 2 ביצים, פרוסת לחם וסלט">${esc(day.text?.[slot.id] || '')}</textarea></label>
       <div data-found class="muted" aria-live="polite"></div>
-      <label>כמה קלוריות אכלת?<input type="number" inputmode="numeric" value="${logged ?? slot.kcal}"></label>
-      <label>כמה חלבון (גרם)? הערכה, אפשר לתקן<input data-protein type="number" inputmode="numeric"
-        value="${day.protein?.[slot.id] ?? estimateProtein(slot, logged ?? slot.kcal)}"></label>
+      <div class="pair"><label>קלוריות<input type="number" inputmode="numeric" value="${logged ?? slot.kcal}"></label>
+      <label>חלבון (גרם)<input data-protein type="number" inputmode="numeric"
+        value="${day.protein?.[slot.id] ?? estimateProtein(slot, logged ?? slot.kcal)}"></label></div>
       <p class="warn" role="alert"></p>
       <div class="actions"><button data-ok>שמירה</button><button class="ghost" data-close>ביטול</button></div>
       ${logged !== undefined ? '<div class="actions"><button class="ghost" data-undo>לא אכלתי</button></div>' : ''}`;
-    const done = () => { save(); dialog.close(); dayView(); };
+    const done = () => { save(); dialog.close(); openSlot = undefined; dayView(); };
     const [kcalInput, proteinInput] = dialog.querySelectorAll('input');
     // Protein follows the calories until the user types their own value.
     let ownProtein = day.protein?.[slot.id] !== undefined
