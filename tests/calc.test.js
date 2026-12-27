@@ -61,3 +61,17 @@ test('reaching the target counts even on a partly logged day', () => {
     new Date(2026, 11, 20), { kcal: 3000, tdee: 2750 });
   assert.deepStrictEqual(w.days.slice(0, 3).map((d) => d.reached), [true, false, false]);
 });
+
+test('weekly weigh-in is due from Monday until a weight is saved', () => {
+  assert.strictEqual(Calc.mondayKey(new Date(2026, 11, 27)), '2026-12-21');
+  assert.strictEqual(Calc.mondayKey(new Date(2026, 11, 28)), '2026-12-28');
+  assert.strictEqual(Calc.weightDue({ '2026-12-23': 80 }, new Date(2026, 11, 27)), false);
+  assert.strictEqual(Calc.weightDue({ '2026-12-23': 80 }, new Date(2026, 11, 28)), true);
+});
+test('a new weight moves the target, and reaching the goal switches to maintenance', () => {
+  const lower = Calc.updateWeight(adult, 85);
+  assert.ok(Calc.plan(lower.profile).kcal < Calc.plan(adult).kcal);
+  const done = Calc.updateWeight(adult, 79.5);
+  assert.deepStrictEqual([done.reached, done.profile.goal], [true, 'maintain']);
+  assert.ok(Calc.updateWeight(adult, 20).error);
+});

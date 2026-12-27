@@ -138,7 +138,23 @@
     return result;
   }
 
-  const api = { week, dayKey, SLOTS, GOALS, ACTIVITY, MIN_AGE, plan, validate, expenditure, bmi };
+  // The weekly weigh-in opens on Monday and stays open until a weight is saved.
+  const mondayKey = (date) => dayKey(new Date(date.getFullYear(), date.getMonth(), date.getDate() - ((date.getDay() + 6) % 7)));
+  const weightDue = (weights, date) => !Object.keys(weights || {}).some((k) => k >= mondayKey(date));
+
+  // Applies a new weight to the profile, so the calorie target follows it.
+  function updateWeight(profile, kg) {
+    let next = { ...profile, weight: kg };
+    let reached = false;
+    if (next.goal === 'lose' && kg <= next.targetWeight) {
+      next = { ...next, goal: 'maintain', targetWeight: undefined };
+      reached = true;
+    }
+    const error = validate(next);
+    return error ? { error, profile } : { profile: next, reached };
+  }
+
+  const api = { mondayKey, weightDue, updateWeight, week, dayKey, SLOTS, GOALS, ACTIVITY, MIN_AGE, plan, validate, expenditure, bmi };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Calc = api;
 })(this);

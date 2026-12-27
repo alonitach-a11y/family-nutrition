@@ -72,6 +72,7 @@
       const result = Calc.plan(next);
       if (result.error) { form.querySelector('.warn').textContent = result.error; return; }
       if (el.familyCode) state.familyCode = el.familyCode.value.trim();
+      if (next.weight !== state.profile?.weight) (state.weights ||= {})[dateKey()] = next.weight;
       state.profile = next; save(); dayView();
     };
     const cancel = form.querySelector('[data-cancel]');
@@ -93,6 +94,8 @@
     const status = left >= 0 ? `נשארו ${left} קלוריות`
       : plan.teen ? `נאכלו היום ${total} קלוריות` : `חריגה של ${-left} קלוריות`;
     const open = openSlot;
+    const askWeight = (!plan.teen || state.profile.goal === 'muscle')
+      && state.weightSkip !== Calc.mondayKey(new Date()) && Calc.weightDue(state.weights, new Date());
     const date = new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
     app.innerHTML = `<header><div><p>${date}</p>
           <h1>${state.profile.name ? `היום של ${esc(state.profile.name)}` : 'היום שלי'}</h1></div>
@@ -107,6 +110,9 @@
         ${plan.weeks ? `<div class="muted">למשקל המטרה: כ־${plan.weeks} שבועות (הערכה)</div>` : ''}
         ${plan.notes.map((t) => `<p class="warn">${t}</p>`).join('')}
       </section>
+      ${askWeight ? `<section class="card weigh"><h2>⚖️ שקילה שבועית</h2>
+        <p class="muted">עדיף בבוקר, לפני האוכל.</p>${weightForm()}
+        <button class="ghost skip" data-skip>לא השבוע</button></section>` : ''}
       <button class="ghost workout" data-workout aria-pressed="${!!day.workout}">${day.workout ? '✓ התאמנתי היום' : '🏋️ התאמנתי היום'}</button>
       <h3>הארוחות של היום</h3>
       ${plan.slots.map((s) => {
@@ -125,6 +131,9 @@
           </div></section>`;
       }).join('')}`;
     app.querySelector('[data-edit]').onclick = profileView;
+    bindWeight(dayView);
+    const skip = app.querySelector('[data-skip]');
+    if (skip) skip.onclick = () => { state.weightSkip = Calc.mondayKey(new Date()); save(); dayView(); };
     app.querySelector('[data-workout]').onclick = () => { day.workout = !day.workout; save(); dayView(); };
     app.querySelector('[data-summary]').onclick = () => summaryView(0);
     for (const card of app.querySelectorAll('[data-slot]')) {
@@ -138,6 +147,50 @@
   const STATUS = {
     deficit: '↓ בגירעון', target: '✓ ביעד', over: '↑ חריגה', partial: 'רישום חלקי', none: 'אין רישום',
   };
+
+  const weightForm = () => `<div class="weight-form"><input data-weight type="text" inputmode="decimal" aria-label="משקל בקילוגרמים"
+      placeholder="משקל בק״ג" value="${esc(state.weights?.[dateKey()] ?? '')}"><button data-weight-save>שמירה</button></div>
+    <p class="warn" data-weight-error role="alert"></p>`;
+
+  function bindWeight(done) {
+    const button = app.querySelector('[data-weight-save]');
+    if (!button) return;
+    button.onclick = () => {
+      const kg = Number(app.querySelector('[data-weight]').value.replace(',', '.'));
+      const result = Calc.updateWeight(state.profile, kg);
+      const message = app.querySelector('[data-weight-error]');
+      if (!(kg >= 30 && kg <= 300)) { message.textContent = 'יש להזין משקל בין 30 ל־300 ק״ג'; return; }
+      (state.weights ||= {})[dateKey()] = Math.round(kg * 10) / 10;
+      state.profile = result.profile;
+      save();
+      if (result.reached) alert('הגעת למשקל המטרה! המטרה עודכנה ל"שמירה על המשקל".');
+      else if (result.error) alert(`המשקל נשמר, אבל היעד לא עודכן: ${result.error}`);
+      done();
+    };
+  }
+
+  function weightChart(target) {
+    const all = Object.entries(state.weights || {}).sort().slice(-26);
+    if (!all.length) return '<p class="muted">עוד אין שקילות.</p>';
+    const time = (k) => new Date(`${k}T12:00:00`).getTime();
+    const values = all.map(([, v]) => v).concat(target ? [target] : []);
+    const low = Math.min(...values) - 1, high = Math.max(...values) + 1;
+    const start = time(all[0][0]), span = time(all[all.length - 1][0]) - start;
+    const x = (k) => (span ? 36 + ((time(k) - start) / span) * 270 : 171);
+    const y = (v) => 12 + ((high - v) / (high - low)) * 120;
+    const short = (k) => k.slice(5).split('-').reverse().map(Number).join('.');
+    const change = Math.round((all[all.length - 1][1] - all[0][1]) * 10) / 10;
+    return `<p><b>${all[all.length - 1][1]} ק״ג</b>${all.length > 1 ? ` <span class="muted">· ${change > 0 ? 'עלייה של' : change < 0 ? 'ירידה של' : 'ללא שינוי'} ${change ? `${Math.abs(change)} ק״ג` : ''} מאז ${short(all[0][0])}</span>` : ''}</p>
+      <svg class="chart" viewBox="0 0 320 160" direction="ltr" role="img" aria-label="גרף משקל">
+        ${[high - 1, low + 1].filter((v, i, a) => a.indexOf(v) === i).map((v) => `<text x="0" y="${y(v) + 4}">${Math.round(v * 10) / 10}</text>`).join('')}
+        ${target ? `<line class="goal" x1="36" x2="306" y1="${y(target)}" y2="${y(target)}"/><text x="306" y="${y(target) - 4}" text-anchor="end">יעד ${target}</text>` : ''}
+        <polyline points="${all.map(([k, v]) => `${x(k)},${y(v)}`).join(' ')}"/>
+        ${all.map(([k, v]) => `<circle cx="${x(k)}" cy="${y(v)}" r="4"/>`).join('')}
+        <text x="${x(all[0][0])}" y="154" text-anchor="middle">${short(all[0][0])}</text>
+        ${all.length > 1 ? `<text x="306" y="154" text-anchor="end">${short(all[all.length - 1][0])}</text>` : ''}
+      </svg>
+      <p class="muted">המשקל משתנה מיום ליום. חשוב הכיוון לאורך כמה שבועות.</p>`;
+  }
 
   const workoutCount = (n) => (n === 1 ? 'אימון אחד בשבוע הזה' : `${n} אימונים בשבוע הזה`);
 
@@ -169,8 +222,12 @@
             <span class="tag ${status}">${reached ? '✓ הגעת ליעד' : plan.teen && status === 'target' ? '✓ נרשם' : STATUS[status]}</span></div>`;
         }).join('')}
       </section>
+      <section class="card"><h2>⚖️ משקל</h2>
+        ${weightChart(state.profile.goal === 'lose' ? state.profile.targetWeight : null)}
+        ${weightForm()}</section>
       <p class="muted">יום נספר רק כשסומנו בוקר, צהריים וערב. אם דילגתם על ארוחה, סמנו אותה עם 0.${plan.teen ? '' : ' "בגירעון" הוא פחות ממה שהגוף צורך לפי ההערכה, בלי לעבור את היעד.'}</p>`;
     app.querySelector('[data-back]').onclick = dayView;
+    bindWeight(() => summaryView(offset, true));
     app.querySelectorAll('[data-train]').forEach((button) => {
       button.onclick = () => {
         const d = (state.days[button.dataset.train] ||= { eaten: {} });

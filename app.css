@@ -59,3 +59,11 @@ dialog:focus { outline:none; }
 .camera input { position:absolute; inset:0; opacity:0; margin:0; }
 .secret { display:flex; gap:8px; align-items:stretch; margin:4px 0 12px; }
 .secret input { margin:0; flex:1; min-width:0; } .secret button { flex:none; min-width:80px; }
+.weight-form { display:flex; gap:8px; margin-top:8px; }
+.weight-form input { margin:0; flex:1; min-width:0; } .weight-form button { flex:none; min-width:90px; }
+.weigh p { margin:4px 0; } .skip { width:100%; }
+.chart { display:block; width:100%; height:auto; margin:8px 0; }
+.chart text { fill:var(--muted); font-size:11px; }
+.chart polyline { fill:none; stroke:var(--accent); stroke-width:3; stroke-linejoin:round; }
+.chart circle { fill:var(--accent); }
+.chart .goal { stroke:var(--muted); stroke-width:1.5; stroke-dasharray:5 4; }
