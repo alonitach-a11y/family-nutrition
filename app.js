@@ -97,6 +97,7 @@
         ${plan.weeks ? `<div class="muted">למשקל המטרה: כ־${plan.weeks} שבועות (הערכה)</div>` : ''}
         ${plan.notes.map((t) => `<p class="warn">${t}</p>`).join('')}
       </section>
+      <button class="ghost workout" data-workout aria-pressed="${!!day.workout}">${day.workout ? '✓ התאמנתי היום' : '🏋️ התאמנתי היום'}</button>
       <h3>הארוחות של היום</h3>
       ${plan.slots.map((s) => {
         const ate = day.eaten[s.id];
@@ -114,6 +115,7 @@
           </div></section>`;
       }).join('')}`;
     app.querySelector('[data-edit]').onclick = profileView;
+    app.querySelector('[data-workout]').onclick = () => { day.workout = !day.workout; save(); dayView(); };
     app.querySelector('[data-summary]').onclick = () => summaryView(0);
     for (const card of app.querySelectorAll('[data-slot]')) {
       const slot = plan.slots.find((s) => s.id === card.dataset.slot);
@@ -127,7 +129,9 @@
     deficit: '↓ בגירעון', target: '✓ ביעד', over: '↑ חריגה', partial: 'רישום חלקי', none: 'אין רישום',
   };
 
-  function summaryView(offset) {
+  const workoutCount = (n) => (n === 1 ? 'אימון אחד בשבוע הזה' : `${n} אימונים בשבוע הזה`);
+
+  function summaryView(offset, keepScroll) {
     const plan = Calc.plan(state.profile);
     const date = new Date();
     date.setDate(date.getDate() + offset * 7);
@@ -142,20 +146,30 @@
       ${plan.teen ? '' : `<section class="counts">${count(w.deficit, 'בגירעון', 'deficit')}${count(w.target, 'ביעד', 'target')}${count(w.over, 'חריגות', 'over')}</section>`}
       ${building ? `<section class="counts single">${count(w.days.filter((d) => d.reached).length, 'ימים שהגעת ליעד', 'deficit')}</section>` : ''}
       <section class="card">
+        <p><b>🏋️ ${workoutCount(w.days.filter((d) => state.days[d.key]?.workout).length)}</b></p>
         <p>${w.full} מתוך 7 ימים עם רישום מלא${w.average === null ? '' : ` · ממוצע ${w.average} קל׳`}</p>
         ${w.days.map((d) => {
           const reached = building && d.reached;
           const status = reached || (plan.teen && ['deficit', 'target', 'over'].includes(d.status)) ? 'target' : d.status;
-          return `<div class="row day"><span>${d.date.toLocaleDateString('he-IL', { weekday: 'long' })} ${short(d.date)}</span>
+          const trained = !!state.days[d.key]?.workout;
+          const name = d.date.toLocaleDateString('he-IL', { weekday: 'long' });
+          return `<div class="row day"><button class="train" data-train="${d.key}" aria-pressed="${trained}"
+              aria-label="אימון ב${name}" ${d.key > Calc.dayKey(new Date()) ? 'disabled' : ''}>🏋️</button><span>${d.date.toLocaleDateString('he-IL', { weekday: 'long' })} ${short(d.date)}</span>
             <span class="muted">${d.total ? `${d.total} קל׳` : ''}</span>
             <span class="tag ${status}">${reached ? '✓ הגעת ליעד' : plan.teen && status === 'target' ? '✓ נרשם' : STATUS[status]}</span></div>`;
         }).join('')}
       </section>
       <p class="muted">יום נספר רק כשסומנו בוקר, צהריים וערב. אם דילגתם על ארוחה, סמנו אותה עם 0.${plan.teen ? '' : ' "בגירעון" הוא פחות ממה שהגוף צורך לפי ההערכה, בלי לעבור את היעד.'}</p>`;
     app.querySelector('[data-back]').onclick = dayView;
+    app.querySelectorAll('[data-train]').forEach((button) => {
+      button.onclick = () => {
+        const d = (state.days[button.dataset.train] ||= { eaten: {} });
+        d.workout = !d.workout; save(); summaryView(offset, true);
+      };
+    });
     app.querySelector('[data-prev]').onclick = () => summaryView(offset - 1);
     app.querySelector('[data-nextweek]').onclick = () => summaryView(offset + 1);
-    scrollTo(0, 0);
+    if (!keepScroll) scrollTo(0, 0);
   }
 
   const estimateProtein = (slot, kcal) => Math.round((slot.protein * kcal) / slot.kcal) || 0;

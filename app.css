@@ -47,6 +47,11 @@ dialog:focus { outline:none; }
 .counts b { display:block; font-size:34px; line-height:1.2; }
 .counts .deficit b { color:var(--accent); } .counts .over b { color:var(--warn); }
 .day { min-height:48px; border-top:1px solid var(--line); }
-.day span:first-child { flex:1; }
+.day .train + span { flex:1; }
 .tag { min-width:92px; text-align:end; font-size:14px; font-weight:600; }
 .tag.deficit, .tag.target { color:var(--accent); } .tag.over { color:var(--warn); } .tag.partial, .tag.none { color:var(--muted); }
+.workout { width:100%; min-height:50px; margin-top:2px; }
+.workout[aria-pressed=true] { background:var(--accent); color:var(--on-accent); }
+.train { width:44px; padding:0; flex:none; background:var(--soft); filter:grayscale(1); opacity:.45; }
+.train[aria-pressed=true] { background:var(--accent); filter:none; opacity:1; }
+.train:disabled { visibility:hidden; }
