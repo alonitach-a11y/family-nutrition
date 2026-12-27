@@ -38,3 +38,14 @@ test('every meal idea scales close to the slot', () => {
     });
   }
 });
+
+test('weekly summary judges only full days', () => {
+  const full = (kcal) => ({ eaten: { breakfast: kcal, lunch: 0, dinner: 0 }, target: 2000, tdee: 2500 });
+  const days = { '2026-12-20': full(1900), '2026-12-21': full(2300), '2026-12-22': { eaten: { breakfast: 300 } }, '2026-12-23': full(2040) };
+  const w = Calc.week(days, new Date(2026, 11, 24), { kcal: 2000, tdee: 2500 });
+  assert.deepStrictEqual([w.deficit, w.over, w.target, w.full], [2, 1, 0, 3]);
+  assert.strictEqual(w.days[2].status, 'partial');
+  assert.strictEqual(w.days[0].key, '2026-12-20');
+  const same = Calc.week({ '2026-12-20': { eaten: full(2000).eaten, target: 2000, tdee: 2000 } }, new Date(2026, 11, 20), {});
+  assert.strictEqual(same.target, 1);
+});

@@ -71,7 +71,7 @@
     const plan = state.profile && Calc.plan(state.profile);
     if (!plan || plan.error) return profileView();
     const day = today();
-    day.target = plan.kcal; save();
+    day.target = plan.kcal; day.tdee = plan.tdee; save();
     const total = Object.values(day.eaten).reduce((a, b) => a + b, 0);
     const left = plan.kcal - total;
     // Entries without a saved protein value are estimated from their calories.
@@ -81,14 +81,12 @@
     // Teens get neutral wording: no "over the limit" warnings.
     const status = left >= 0 ? `נשארו ${left} קלוריות`
       : plan.teen ? `נאכלו היום ${total} קלוריות` : `חריגה של ${-left} קלוריות`;
-    const history = Object.keys(state.days).filter((k) => k !== dateKey() && Object.keys(state.days[k].eaten).length)
-      .sort().reverse().slice(0, 7);
     const next = plan.slots.find((x) => day.eaten[x.id] === undefined);
     const open = openSlot ?? next?.id;
     const date = new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
     app.innerHTML = `<header><div><p>${date}</p>
           <h1>${state.profile.name ? `היום של ${esc(state.profile.name)}` : 'היום שלי'}</h1></div>
-        <button class="ghost" data-edit>פרטים</button></header>
+        <div class="nav"><button class="ghost" data-summary>סיכום</button><button class="ghost" data-edit>פרטים</button></div></header>
       <section class="card summary">
         <div class="ring" style="--p:${Math.min(100, (total / plan.kcal) * 100)}" role="img" aria-label="${total} מתוך ${plan.kcal} קלוריות">
           <div><div class="big">${total}</div><span class="muted">מתוך ${plan.kcal} קל׳</span></div></div>
@@ -114,18 +112,47 @@
             <div class="actions"><button data-eat>${done ? 'עריכה' : 'אכלתי'}</button>
               <button class="ghost" data-idea>רעיון לארוחה</button></div>
           </div></section>`;
-      }).join('')}
-      ${history.length ? `<h3>ימים קודמים</h3><section class="card">${history.map((k) => {
-        const d = state.days[k];
-        return `<div class="row"><span>${k.split('-').reverse().join('.')}</span><span>${Object.values(d.eaten).reduce((a, b) => a + b, 0)} / ${d.target} קל׳</span></div>`;
-      }).join('')}</section>` : ''}`;
+      }).join('')}`;
     app.querySelector('[data-edit]').onclick = profileView;
+    app.querySelector('[data-summary]').onclick = () => summaryView(0);
     for (const card of app.querySelectorAll('[data-slot]')) {
       const slot = plan.slots.find((s) => s.id === card.dataset.slot);
       card.querySelectorAll('[data-eat]').forEach((button) => { button.onclick = () => eatDialog(slot); });
       card.querySelector('[data-idea]').onclick = () => ideaDialog(slot, Math.floor(Math.random() * 100));
       card.querySelector('[data-toggle]').onclick = () => { openSlot = open === slot.id ? '' : slot.id; dayView(); };
     }
+  }
+
+  const STATUS = {
+    deficit: '↓ בגירעון', target: '✓ ביעד', over: '↑ חריגה', partial: 'רישום חלקי', none: 'אין רישום',
+  };
+
+  function summaryView(offset) {
+    const plan = Calc.plan(state.profile);
+    const date = new Date();
+    date.setDate(date.getDate() + offset * 7);
+    const w = Calc.week(state.days, date, plan);
+    const short = (d) => `${d.getDate()}.${d.getMonth() + 1}`;
+    const count = (n, label, type) => `<div class="${type}"><b>${n}</b>${label}</div>`;
+    app.innerHTML = `<header><div><p>${short(w.days[0].date)}–${short(w.days[6].date)}</p><h1>סיכום שבועי</h1></div>
+        <button class="ghost" data-back>חזרה</button></header>
+      <div class="actions weeks"><button class="ghost" data-prev>שבוע קודם</button>
+        <button class="ghost" data-nextweek ${offset === 0 ? 'disabled' : ''}>שבוע הבא</button></div>
+      ${plan.teen ? '' : `<section class="counts">${count(w.deficit, 'בגירעון', 'deficit')}${count(w.target, 'ביעד', 'target')}${count(w.over, 'חריגות', 'over')}</section>`}
+      <section class="card">
+        <p>${w.full} מתוך 7 ימים עם רישום מלא${w.average === null ? '' : ` · ממוצע ${w.average} קל׳`}</p>
+        ${w.days.map((d) => {
+          const status = plan.teen && ['deficit', 'target', 'over'].includes(d.status) ? 'target' : d.status;
+          return `<div class="row day"><span>${d.date.toLocaleDateString('he-IL', { weekday: 'long' })} ${short(d.date)}</span>
+            <span class="muted">${d.total ? `${d.total} קל׳` : ''}</span>
+            <span class="tag ${status}">${plan.teen && status === 'target' ? '✓ נרשם' : STATUS[status]}</span></div>`;
+        }).join('')}
+      </section>
+      <p class="muted">יום נספר רק כשסומנו בוקר, צהריים וערב. אם דילגתם על ארוחה, סמנו אותה עם 0.${plan.teen ? '' : ' "בגירעון" הוא פחות ממה שהגוף צורך לפי ההערכה, בלי לעבור את היעד.'}</p>`;
+    app.querySelector('[data-back]').onclick = dayView;
+    app.querySelector('[data-prev]').onclick = () => summaryView(offset - 1);
+    app.querySelector('[data-nextweek]').onclick = () => summaryView(offset + 1);
+    scrollTo(0, 0);
   }
 
   const estimateProtein = (slot, kcal) => Math.round((slot.protein * kcal) / slot.kcal) || 0;

@@ -39,3 +39,13 @@ ul { padding-inline-start:20px; } [hidden] { display:none !important; }
 input.number { min-height:56px; font-size:24px; font-weight:700; text-align:center; }
 input:focus, textarea:focus { outline:3px solid var(--accent); outline-offset:0; }
 dialog:focus { outline:none; }
+.nav { display:flex; gap:8px; }
+.weeks { margin:0 0 12px; } button:disabled { opacity:.4; }
+.counts { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px; text-align:center; }
+.counts div { background:var(--card); border-radius:16px; padding:12px 4px; }
+.counts b { display:block; font-size:34px; line-height:1.2; }
+.counts .deficit b { color:var(--accent); } .counts .over b { color:var(--warn); }
+.day { min-height:48px; border-top:1px solid var(--line); }
+.day span:first-child { flex:1; }
+.tag { min-width:92px; text-align:end; font-size:14px; font-weight:600; }
+.tag.deficit, .tag.target { color:var(--accent); } .tag.over { color:var(--warn); } .tag.partial, .tag.none { color:var(--muted); }

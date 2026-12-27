@@ -105,7 +105,37 @@
     return { kcal, protein, carbs, fat, slots, tdee: Math.round(tdee), weeks, teen, notes };
   }
 
-  const api = { SLOTS, GOALS, ACTIVITY, MIN_AGE, plan, validate, expenditure, bmi };
+  const dayKey = (d) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+  // Sunday to Saturday around `date`. A day is judged only when all three main meals are logged.
+  // over: above the daily target. deficit: not over, and below what the body uses. target: the rest.
+  function week(days, date, plan) {
+    const result = { days: [], deficit: 0, over: 0, target: 0, average: null };
+    let sum = 0, full = 0;
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(date.getFullYear(), date.getMonth(), date.getDate() - date.getDay() + i);
+      const key = dayKey(d);
+      const saved = days[key];
+      const values = Object.values(saved?.eaten || {});
+      const total = values.reduce((a, b) => a + b, 0);
+      const complete = ['breakfast', 'lunch', 'dinner'].every((id) => saved?.eaten[id] !== undefined);
+      let status = values.length ? 'partial' : 'none';
+      if (complete) {
+        full++; sum += total;
+        if (total > (saved.target ?? plan.kcal) + 50) status = 'over';
+        else if (total < (saved.tdee ?? plan.tdee) - 100) status = 'deficit';
+        else status = 'target';
+        result[status]++;
+      }
+      result.days.push({ key, date: d, total, status });
+    }
+    if (full) result.average = Math.round(sum / full);
+    result.full = full;
+    return result;
+  }
+
+  const api = { week, dayKey, SLOTS, GOALS, ACTIVITY, MIN_AGE, plan, validate, expenditure, bmi };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Calc = api;
 })(this);
