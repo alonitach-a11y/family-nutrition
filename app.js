@@ -136,8 +136,8 @@
     dialog.innerHTML = `<h2>${slot.name}</h2>
       <label>מה אכלת? (לא חובה)<textarea rows="2" placeholder="למשל: 2 ביצים, פרוסת לחם וסלט">${esc(day.text?.[slot.id] || '')}</textarea></label>
       <div data-found class="muted" aria-live="polite"></div>
-      <div class="pair"><label>קלוריות<input type="number" inputmode="numeric" value="${logged ?? slot.kcal}"></label>
-      <label>חלבון (גרם)<input data-protein type="number" inputmode="numeric"
+      <div class="pair"><label>קלוריות<input class="number" type="text" inputmode="numeric" value="${logged ?? slot.kcal}"></label>
+      <label>חלבון (גרם)<input data-protein class="number" type="text" inputmode="numeric"
         value="${day.protein?.[slot.id] ?? estimateProtein(slot, logged ?? slot.kcal)}"></label></div>
       <p class="warn" role="alert"></p>
       <div class="actions"><button data-ok>שמירה</button><button class="ghost" data-close>ביטול</button></div>
@@ -164,6 +164,10 @@
       proteinInput.value = r.items.length ? r.protein : estimateProtein(slot, Number(kcalInput.value));
     };
     if (textInput.value) describe();
+    // Touching a number selects all of it, so typing replaces it.
+    for (const input of [kcalInput, proteinInput]) {
+      input.onfocus = () => setTimeout(() => input.select(), 50);
+    }
     dialog.querySelector('[data-ok]').onclick = () => {
       const raw = kcalInput.value;
       const v = Math.round(Number(raw));
@@ -177,6 +181,7 @@
     const undo = dialog.querySelector('[data-undo]');
     if (undo) undo.onclick = () => { delete day.eaten[slot.id]; delete day.protein?.[slot.id]; delete day.text?.[slot.id]; done(); };
     dialog.showModal();
+    dialog.focus(); // keep the keyboard closed until a field is touched
   }
 
   function ideaDialog(slot, index) {
