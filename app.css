@@ -76,3 +76,6 @@ dialog:focus { outline:none; }
 .themes button { flex:1; min-height:56px; background:var(--soft); color:var(--text); font-size:14px; }
 .themes button span { display:block; font-size:22px; }
 .themes button[aria-pressed=true] { background:var(--accent); color:var(--on-accent); }
+.nav .theme-toggle { min-width:44px; min-height:44px; padding:0; font-size:20px; }
+header > div:first-child { min-width:0; }
+.nav { flex:none; }

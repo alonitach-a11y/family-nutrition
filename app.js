@@ -23,6 +23,9 @@
   const options = (map, selected) => Object.entries(map)
     .map(([id, o]) => `<option value="${id}" ${id === selected ? 'selected' : ''}>${o.name}</option>`).join('');
 
+  const isDark = () => (state.theme === 'dark'
+    || (state.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches));
+
   function profileView() {
     const p = state.profile || { sex: '', activity: 'light', goal: 'healthy' };
     const num = (name, label, value, extra = '') =>
@@ -115,7 +118,8 @@
     const date = new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
     app.innerHTML = `<header><div><p>${date}</p>
           <h1>${state.profile.name ? `היום של ${esc(state.profile.name)}` : 'היום שלי'}</h1></div>
-        <div class="nav"><button class="ghost" data-summary>סיכום</button><button class="ghost" data-edit>פרטים</button></div></header>
+        <div class="nav"><button class="ghost theme-toggle" data-theme-toggle
+          aria-label="${isDark() ? 'מעבר לתצוגה בהירה' : 'מעבר לתצוגה כהה'}">${isDark() ? '☀️' : '🌙'}</button><button class="ghost" data-summary>סיכום</button><button class="ghost" data-edit>פרטים</button></div></header>
       <section class="card summary">
         <div class="ring" style="--p:${Math.min(100, (total / plan.kcal) * 100)}" role="img" aria-label="${total} מתוך ${plan.kcal} קלוריות">
           <div><div class="big">${total}</div><span class="muted">מתוך ${plan.kcal} קל׳</span></div></div>
@@ -154,6 +158,9 @@
     const skip = app.querySelector('[data-skip]');
     if (skip) skip.onclick = () => { state.weightSkip = Calc.mondayKey(new Date()); save(); dayView(); };
     app.querySelector('[data-workout]').onclick = () => { day.workout = !day.workout; save(); dayView(); };
+    app.querySelector('[data-theme-toggle]').onclick = () => {
+      state.theme = isDark() ? 'light' : 'dark'; save(); applyTheme(); dayView();
+    };
     app.querySelector('[data-summary]').onclick = () => summaryView(0);
     for (const card of app.querySelectorAll('[data-slot]')) {
       const slot = plan.slots.find((s) => s.id === card.dataset.slot);
