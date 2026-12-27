@@ -20,7 +20,7 @@ h3 { font-size:15px; color:var(--muted); margin:20px 4px 8px; }
 .meal { padding:12px 16px; } .meal .head { display:flex; align-items:center; gap:12px; }
 .meal .title { flex:1; min-width:0; text-align:start; background:none; color:inherit; padding:0; font-weight:400; }
 .meal .title b { display:block; } .meal .title span { color:var(--muted); font-size:14px; }
-.meal.next { border:2px solid var(--accent); }
+.meal.open { border:2px solid var(--accent); }
 .meal .round { width:44px; height:44px; padding:0; border-radius:50%; font-size:22px; background:var(--soft); color:var(--accent); flex:none; }
 .meal.done .round { background:var(--accent); color:var(--on-accent); }
 label { display:block; margin-bottom:12px; font-size:14px; color:var(--muted); }

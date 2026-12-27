@@ -3,7 +3,7 @@
   const app = document.getElementById('app');
   const dialog = document.getElementById('dialog');
   let state = load();
-  let openSlot; // meal card the user expanded; unset means the next meal
+  let openSlot; // meal card the user tapped open
 
   function load() {
     try { return JSON.parse(localStorage.getItem(KEY)) || { profile: null, days: {} }; }
@@ -81,8 +81,7 @@
     // Teens get neutral wording: no "over the limit" warnings.
     const status = left >= 0 ? `נשארו ${left} קלוריות`
       : plan.teen ? `נאכלו היום ${total} קלוריות` : `חריגה של ${-left} קלוריות`;
-    const next = plan.slots.find((x) => day.eaten[x.id] === undefined);
-    const open = openSlot ?? next?.id;
+    const open = openSlot;
     const date = new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
     app.innerHTML = `<header><div><p>${date}</p>
           <h1>${state.profile.name ? `היום של ${esc(state.profile.name)}` : 'היום שלי'}</h1></div>
@@ -102,7 +101,7 @@
       ${plan.slots.map((s) => {
         const ate = day.eaten[s.id];
         const done = ate !== undefined;
-        return `<section class="card meal ${done ? 'done' : ''} ${s.id === next?.id ? 'next' : ''}" data-slot="${s.id}">
+        return `<section class="card meal ${done ? 'done' : ''} ${open === s.id ? 'open' : ''}" data-slot="${s.id}">
           <div class="head">
             <button class="title" data-toggle aria-expanded="${open === s.id}"><b>${s.name}</b>
               <span>${done ? `${ate} קל׳ · ${proteinOf(s)} ג׳ חלבון` : `${plan.teen ? 'כ־' : 'עד '}${s.kcal} קל׳ · ${s.protein} ג׳ חלבון`}</span></button>
