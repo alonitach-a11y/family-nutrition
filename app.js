@@ -73,6 +73,10 @@
     day.target = plan.kcal; save();
     const total = Object.values(day.eaten).reduce((a, b) => a + b, 0);
     const left = plan.kcal - total;
+    // Entries without a saved protein value are estimated from their calories.
+    const proteinOf = (slot) => day.eaten[slot.id] === undefined ? 0
+      : day.protein?.[slot.id] ?? estimateProtein(slot, day.eaten[slot.id]);
+    const protein = plan.slots.reduce((a, s) => a + proteinOf(s), 0);
     // Teens get neutral wording: no "over the limit" warnings.
     const status = left >= 0 ? `נשארו ${left} קלוריות`
       : plan.teen ? `נאכלו היום ${total} קלוריות` : `חריגה של ${-left} קלוריות`;
@@ -84,6 +88,9 @@
         <div class="big">${total} <span class="muted">מתוך ${plan.kcal} קל׳</span></div>
         <div class="bar"><i style="width:${Math.min(100, (total / plan.kcal) * 100)}%"></i></div>
         <div>${status}</div>
+        <div class="row protein"><b>חלבון</b><span>${protein} מתוך ${plan.protein} ג׳</span></div>
+        <div class="bar"><i style="width:${Math.min(100, (protein / plan.protein) * 100)}%"></i></div>
+        <p class="muted">יעד יומי</p>
         <div class="macros"><div><b>${plan.protein} ג׳</b><br>חלבון</div>
           <div><b>${plan.carbs} ג׳</b><br>פחמימות</div><div><b>${plan.fat} ג׳</b><br>שומן</div></div>
         ${plan.weeks ? `<p class="muted">להגעה למשקל המטרה: כ־${plan.weeks} שבועות (הערכה).</p>` : ''}
@@ -93,7 +100,7 @@
         const ate = day.eaten[s.id];
         return `<section class="card ${ate !== undefined ? 'done' : ''}" data-slot="${s.id}">
           <div class="row"><h2>${s.name}</h2><b>${ate !== undefined ? `✓ ${ate}` : s.kcal} קל׳</b></div>
-          <div class="muted">חלבון ${s.protein} ג׳ · פחמימות ${s.carbs} ג׳ · שומן ${s.fat} ג׳</div>
+          <div class="muted">חלבון ${ate !== undefined ? proteinOf(s) : s.protein} ג׳ · פחמימות ${s.carbs} ג׳ · שומן ${s.fat} ג׳</div>
           <div class="actions"><button data-eat>${ate !== undefined ? 'עריכה' : 'אכלתי'}</button>
             <button class="ghost" data-idea>רעיון לארוחה</button></div></section>`;
       }).join('')}
@@ -109,24 +116,36 @@
     }
   }
 
+  const estimateProtein = (slot, kcal) => Math.round((slot.protein * kcal) / slot.kcal) || 0;
+
   function eatDialog(slot) {
     const day = today();
     const logged = day.eaten[slot.id];
     dialog.innerHTML = `<h2>${slot.name}</h2>
       <label>כמה קלוריות אכלת?<input type="number" inputmode="numeric" value="${logged ?? slot.kcal}"></label>
+      <label>כמה חלבון (גרם)? הערכה, אפשר לתקן<input data-protein type="number" inputmode="numeric"
+        value="${day.protein?.[slot.id] ?? estimateProtein(slot, logged ?? slot.kcal)}"></label>
       <p class="warn" role="alert"></p>
       <div class="actions"><button data-ok>שמירה</button><button class="ghost" data-close>ביטול</button></div>
       ${logged !== undefined ? '<div class="actions"><button class="ghost" data-undo>לא אכלתי</button></div>' : ''}`;
     const done = () => { save(); dialog.close(); dayView(); };
+    const [kcalInput, proteinInput] = dialog.querySelectorAll('input');
+    // Protein follows the calories until the user types their own value.
+    let ownProtein = day.protein?.[slot.id] !== undefined
+      && day.protein[slot.id] !== estimateProtein(slot, logged);
+    proteinInput.oninput = () => { ownProtein = true; };
+    kcalInput.oninput = () => { if (!ownProtein) proteinInput.value = estimateProtein(slot, Number(kcalInput.value)); };
     dialog.querySelector('[data-ok]').onclick = () => {
-      const raw = dialog.querySelector('input').value;
+      const raw = kcalInput.value;
       const v = Math.round(Number(raw));
       if (raw === '' || !(v >= 0 && v <= 5000)) { dialog.querySelector('.warn').textContent = 'יש להזין מספר בין 0 ל־5000'; return; }
-      day.eaten[slot.id] = v; done();
+      const g = Math.round(Number(proteinInput.value));
+      if (proteinInput.value === '' || !(g >= 0 && g <= 400)) { dialog.querySelector('.warn').textContent = 'חלבון צריך להיות בין 0 ל־400 גרם'; return; }
+      day.eaten[slot.id] = v; (day.protein ||= {})[slot.id] = g; done();
     };
     dialog.querySelector('[data-close]').onclick = () => dialog.close();
     const undo = dialog.querySelector('[data-undo]');
-    if (undo) undo.onclick = () => { delete day.eaten[slot.id]; done(); };
+    if (undo) undo.onclick = () => { delete day.eaten[slot.id]; delete day.protein?.[slot.id]; done(); };
     dialog.showModal();
   }
 
