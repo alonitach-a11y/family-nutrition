@@ -20,3 +20,10 @@ test('negation and unknown words', () => {
   assert.strictEqual(r.kcal, 79);
   assert.strictEqual(estimate('').items.length, 0);
 });
+
+test('long food names', () => {
+  assert.deepStrictEqual(got('נס קפה עם חלב וחתיכת עוגת תפוחים ללא קמח וללא סוכר'), [['קפה עם חלב', 220], ['עוגת תפוחים ללא קמח וללא סוכר', 90]]);
+  assert.deepStrictEqual(got('2 חתיכות עוגת תפוחים בלי קמח ובלי סוכר'), [['עוגת תפוחים ללא קמח וללא סוכר', 180]]);
+  assert.deepStrictEqual(got('עוגת תפוחים'), [['עוגת תפוחים', 90]]);
+  assert.deepStrictEqual(estimate('נס קפה עם חלב וחתיכת עוגת תפוחים ללא קמח וללא סוכר').unknown, []);
+});
