@@ -13,7 +13,7 @@ h1 { font-size:28px; margin:4px 0 12px; } h2 { font-size:18px; margin:0; }
 .macros { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-top:8px; }
 .macros div { background:var(--soft); border-radius:10px; padding:8px; }
 label { display:block; margin-bottom:12px; font-size:14px; color:var(--muted); }
-input, select { display:block; width:100%; min-height:44px; margin-top:4px; padding:8px 12px; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:10px; }
+input, select, textarea { display:block; width:100%; min-height:44px; margin-top:4px; padding:8px 12px; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:10px; }
 label.check { display:flex; gap:10px; align-items:center; } label.check input { width:22px; min-height:22px; margin:0; }
 button { min-height:44px; padding:8px 16px; font:inherit; font-weight:600; border:0; border-radius:12px; background:var(--accent); color:#fff; }
 button.ghost { background:var(--soft); color:var(--text); }

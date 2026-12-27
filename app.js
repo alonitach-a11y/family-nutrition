@@ -122,6 +122,8 @@
     const day = today();
     const logged = day.eaten[slot.id];
     dialog.innerHTML = `<h2>${slot.name}</h2>
+      <label>מה אכלת? (לא חובה)<textarea rows="2" placeholder="למשל: 2 ביצים, פרוסת לחם וסלט">${esc(day.text?.[slot.id] || '')}</textarea></label>
+      <div data-found class="muted" aria-live="polite"></div>
       <label>כמה קלוריות אכלת?<input type="number" inputmode="numeric" value="${logged ?? slot.kcal}"></label>
       <label>כמה חלבון (גרם)? הערכה, אפשר לתקן<input data-protein type="number" inputmode="numeric"
         value="${day.protein?.[slot.id] ?? estimateProtein(slot, logged ?? slot.kcal)}"></label>
@@ -135,17 +137,33 @@
       && day.protein[slot.id] !== estimateProtein(slot, logged);
     proteinInput.oninput = () => { ownProtein = true; };
     kcalInput.oninput = () => { if (!ownProtein) proteinInput.value = estimateProtein(slot, Number(kcalInput.value)); };
+    const textInput = dialog.querySelector('textarea');
+    const found = dialog.querySelector('[data-found]');
+    const describe = () => {
+      const r = Foods.estimate(textInput.value);
+      found.innerHTML = r.items.map((i) => `<div>${i.name}, ${i.grams} ג׳: ${Math.round(i.kcal)} קל׳, ${Math.round(i.protein)} ג׳ חלבון</div>`).join('')
+        + (r.unknown.length ? `<p class="warn">לא זוהה: ${esc(r.unknown.join(' '))}. ${r.items.length ? 'הסכום לא כולל את זה' : 'המספרים למטה הם רק ההקצאה לארוחה'}, אפשר לתקן ידנית.</p>` : '');
+      return r;
+    };
+    textInput.oninput = () => {
+      const r = describe();
+      ownProtein = r.items.length > 0;
+      kcalInput.value = r.items.length ? r.kcal : logged ?? slot.kcal;
+      proteinInput.value = r.items.length ? r.protein : estimateProtein(slot, Number(kcalInput.value));
+    };
+    if (textInput.value) describe();
     dialog.querySelector('[data-ok]').onclick = () => {
       const raw = kcalInput.value;
       const v = Math.round(Number(raw));
       if (raw === '' || !(v >= 0 && v <= 5000)) { dialog.querySelector('.warn').textContent = 'יש להזין מספר בין 0 ל־5000'; return; }
       const g = Math.round(Number(proteinInput.value));
       if (proteinInput.value === '' || !(g >= 0 && g <= 400)) { dialog.querySelector('.warn').textContent = 'חלבון צריך להיות בין 0 ל־400 גרם'; return; }
-      day.eaten[slot.id] = v; (day.protein ||= {})[slot.id] = g; done();
+      day.eaten[slot.id] = v; (day.protein ||= {})[slot.id] = g;
+      (day.text ||= {})[slot.id] = textInput.value.trim(); done();
     };
     dialog.querySelector('[data-close]').onclick = () => dialog.close();
     const undo = dialog.querySelector('[data-undo]');
-    if (undo) undo.onclick = () => { delete day.eaten[slot.id]; delete day.protein?.[slot.id]; done(); };
+    if (undo) undo.onclick = () => { delete day.eaten[slot.id]; delete day.protein?.[slot.id]; delete day.text?.[slot.id]; done(); };
     dialog.showModal();
   }
 
