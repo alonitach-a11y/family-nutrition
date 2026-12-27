@@ -1,0 +1,24 @@
+:root { --bg:#f4f6f4; --card:#fff; --text:#16221c; --muted:#66756d; --accent:#1f7a53; --soft:#e3f1ea; --line:#dde5e0; --warn:#a4520b; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0f1512; --card:#19221d; --text:#e9f1ec; --muted:#9bada3; --accent:#3fae7d; --soft:#1f3329; --line:#2b3a32; --warn:#f0a35e; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:17px/1.45 -apple-system, BlinkMacSystemFont, sans-serif; }
+main { max-width:520px; margin:0 auto; padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 32px); }
+h1 { font-size:28px; margin:4px 0 12px; } h2 { font-size:18px; margin:0; }
+.card { background:var(--card); border-radius:16px; padding:16px; margin-bottom:12px; }
+.muted { color:var(--muted); font-size:14px; } .warn { color:var(--warn); font-size:14px; }
+.row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.big { font-size:40px; font-weight:700; }
+.bar { height:10px; background:var(--soft); border-radius:5px; overflow:hidden; margin:8px 0; }
+.bar i { display:block; height:100%; background:var(--accent); }
+.macros { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-top:8px; }
+.macros div { background:var(--soft); border-radius:10px; padding:8px; }
+label { display:block; margin-bottom:12px; font-size:14px; color:var(--muted); }
+input, select { display:block; width:100%; min-height:44px; margin-top:4px; padding:8px 12px; font:inherit; color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:10px; }
+label.check { display:flex; gap:10px; align-items:center; } label.check input { width:22px; min-height:22px; margin:0; }
+button { min-height:44px; padding:8px 16px; font:inherit; font-weight:600; border:0; border-radius:12px; background:var(--accent); color:#fff; }
+button.ghost { background:var(--soft); color:var(--text); }
+.actions { display:flex; gap:8px; margin-top:12px; } .actions button { flex:1; }
+.done { border:2px solid var(--accent); }
+dialog { width:min(92vw,440px); border:0; border-radius:18px; padding:20px; background:var(--card); color:var(--text); }
+dialog::backdrop { background:rgba(0,0,0,.45); }
+ul { padding-inline-start:20px; } [hidden] { display:none !important; }

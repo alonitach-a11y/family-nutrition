@@ -1,0 +1,40 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const Calc = require('../calc.js');
+const Meals = require('../meals.js');
+
+const adult = { sex: 'm', age: 40, height: 180, weight: 90, activity: 'light', goal: 'lose', targetWeight: 80 };
+const teen = { sex: 'm', age: 15, height: 170, weight: 60, activity: 'medium', goal: 'healthy' };
+
+test('adult deficit, macros and slots add up', () => {
+  const p = Calc.plan(adult);
+  assert.strictEqual(p.tdee, 2516);
+  assert.strictEqual(p.kcal, 2020);
+  assert.strictEqual(p.slots.reduce((a, s) => a + s.kcal, 0), p.kcal);
+  assert.ok(Math.abs(p.protein * 4 + p.carbs * 4 + p.fat * 9 - p.kcal) < 15);
+  assert.ok(p.weeks > 0);
+});
+test('a teen never gets a deficit', () => {
+  for (const goal of ['lose', 'recomp', 'muscle', 'gain']) assert.ok(Calc.plan({ ...teen, goal, targetWeight: 55 }).error);
+  const p = Calc.plan(teen);
+  assert.ok(p.kcal >= p.tdee - 5);
+  assert.ok(Calc.plan({ ...teen, manualKcal: 1500 }).error);
+});
+test('unsafe input is refused', () => {
+  assert.ok(Calc.plan({ ...adult, targetWeight: 55 }).error);
+  assert.ok(Calc.plan({ ...adult, targetWeight: 95 }).error);
+  assert.ok(Calc.plan({ ...adult, medical: true }).error);
+  assert.ok(Calc.plan({ ...adult, age: 12 }).error);
+});
+test('calorie floor', () => {
+  assert.strictEqual(Calc.plan({ ...adult, sex: 'f', age: 70, height: 150, weight: 50, activity: 'low', targetWeight: 45 }).kcal, 1200);
+});
+test('every meal idea scales close to the slot', () => {
+  for (const [key, list] of Object.entries(Meals.IDEAS)) {
+    const kcal = key === 'snack' ? 150 : 600;
+    list.forEach((_, i) => {
+      const m = Meals.idea(key === 'snack' ? 'snack1' : key, kcal, i);
+      assert.ok(Math.abs(m.kcal - kcal) / kcal < 0.1, `${m.name}: ${m.kcal}`);
+    });
+  }
+});

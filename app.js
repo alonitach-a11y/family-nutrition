@@ -1,0 +1,150 @@
+(function () {
+  const KEY = 'nutrition-v1';
+  const app = document.getElementById('app');
+  const dialog = document.getElementById('dialog');
+  let state = load();
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(KEY)) || { profile: null, days: {} }; }
+    catch { return { profile: null, days: {} }; }
+  }
+  const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const dateKey = (d = new Date()) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const today = () => (state.days[dateKey()] ||= { eaten: {} });
+  const options = (map, selected) => Object.entries(map)
+    .map(([id, o]) => `<option value="${id}" ${id === selected ? 'selected' : ''}>${o.name}</option>`).join('');
+
+  function profileView() {
+    const p = state.profile || { sex: '', activity: 'light', goal: 'healthy' };
+    const num = (name, label, value, extra = '') =>
+      `<label ${extra}>${label}<input name="${name}" type="number" inputmode="decimal" step="any" value="${value ?? ''}"></label>`;
+    app.innerHTML = `<h1>הפרטים שלי</h1>
+      <form class="card" novalidate>
+        <label>שם<input name="name" value="${esc(p.name || '')}" autocomplete="given-name"></label>
+        <label>מין<select name="sex"><option value="">בחירה…</option>
+          ${options({ f: { name: 'נקבה' }, m: { name: 'זכר' } }, p.sex)}</select></label>
+        ${num('age', 'גיל', p.age)} ${num('height', 'גובה (ס״מ)', p.height)} ${num('weight', 'משקל (ק״ג)', p.weight)}
+        <label>פעילות גופנית<select name="activity">${options(Calc.ACTIVITY, p.activity)}</select></label>
+        <label>המטרה שלי<select name="goal"></select></label>
+        ${num('targetWeight', 'משקל מטרה (ק״ג)', p.targetWeight, 'data-target')}
+        <label class="check"><input type="checkbox" name="medical" ${p.medical ? 'checked' : ''}>הריון, הנקה או מצב רפואי שמשפיע על התזונה</label>
+        <label class="check"><input type="checkbox" name="hasManual" ${p.manualKcal ? 'checked' : ''}>רופא או דיאטנית קבעו לי יעד קלורי</label>
+        ${num('manualKcal', 'היעד שנקבע (קלוריות ליום)', p.manualKcal, 'data-manual')}
+        <p class="warn" role="alert"></p>
+        <div class="actions"><button>שמירה</button>
+          ${state.profile ? '<button type="button" class="ghost" data-cancel>ביטול</button>' : ''}</div>
+      </form>
+      <p class="muted">החישוב הוא הערכה ואינו ייעוץ רפואי. הנתונים נשמרים בטלפון הזה בלבד.</p>`;
+    const form = app.querySelector('form');
+    const el = form.elements;
+    const sync = () => {
+      const teen = Number(el.age.value) > 0 && Number(el.age.value) < 18;
+      const goals = Object.fromEntries(Object.entries(Calc.GOALS).filter(([, g]) => !(teen && g.adultOnly)));
+      const chosen = el.goal.value || p.goal;
+      el.goal.innerHTML = options(goals, goals[chosen] ? chosen : 'healthy');
+      form.querySelector('[data-target]').hidden = el.goal.value !== 'lose';
+      form.querySelector('[data-manual]').hidden = !el.hasManual.checked;
+    };
+    form.addEventListener('input', sync);
+    sync();
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const n = (x) => (x.value === '' ? undefined : Number(x.value));
+      const next = {
+        name: el.name.value.trim(), sex: el.sex.value, age: n(el.age), height: n(el.height), weight: n(el.weight),
+        activity: el.activity.value, goal: el.goal.value, medical: el.medical.checked,
+        targetWeight: el.goal.value === 'lose' ? n(el.targetWeight) : undefined,
+        manualKcal: el.hasManual.checked ? n(el.manualKcal) : undefined,
+      };
+      const result = Calc.plan(next);
+      if (result.error) { form.querySelector('.warn').textContent = result.error; return; }
+      state.profile = next; save(); dayView();
+    };
+    const cancel = form.querySelector('[data-cancel]');
+    if (cancel) cancel.onclick = dayView;
+  }
+
+  function dayView() {
+    const plan = state.profile && Calc.plan(state.profile);
+    if (!plan || plan.error) return profileView();
+    const day = today();
+    day.target = plan.kcal; save();
+    const total = Object.values(day.eaten).reduce((a, b) => a + b, 0);
+    const left = plan.kcal - total;
+    // Teens get neutral wording: no "over the limit" warnings.
+    const status = left >= 0 ? `נשארו ${left} קלוריות`
+      : plan.teen ? `נאכלו היום ${total} קלוריות` : `חריגה של ${-left} קלוריות`;
+    const history = Object.keys(state.days).filter((k) => k !== dateKey() && Object.keys(state.days[k].eaten).length)
+      .sort().reverse().slice(0, 7);
+    app.innerHTML = `<div class="row"><h1>${state.profile.name ? `היום של ${esc(state.profile.name)}` : 'היום שלי'}</h1>
+        <button class="ghost" data-edit>פרטים</button></div>
+      <section class="card">
+        <div class="big">${total} <span class="muted">מתוך ${plan.kcal} קל׳</span></div>
+        <div class="bar"><i style="width:${Math.min(100, (total / plan.kcal) * 100)}%"></i></div>
+        <div>${status}</div>
+        <div class="macros"><div><b>${plan.protein} ג׳</b><br>חלבון</div>
+          <div><b>${plan.carbs} ג׳</b><br>פחמימות</div><div><b>${plan.fat} ג׳</b><br>שומן</div></div>
+        ${plan.weeks ? `<p class="muted">להגעה למשקל המטרה: כ־${plan.weeks} שבועות (הערכה).</p>` : ''}
+        ${plan.notes.map((t) => `<p class="warn">${t}</p>`).join('')}
+      </section>
+      ${plan.slots.map((s) => {
+        const ate = day.eaten[s.id];
+        return `<section class="card ${ate !== undefined ? 'done' : ''}" data-slot="${s.id}">
+          <div class="row"><h2>${s.name}</h2><b>${ate !== undefined ? `✓ ${ate}` : s.kcal} קל׳</b></div>
+          <div class="muted">חלבון ${s.protein} ג׳ · פחמימות ${s.carbs} ג׳ · שומן ${s.fat} ג׳</div>
+          <div class="actions"><button data-eat>${ate !== undefined ? 'עריכה' : 'אכלתי'}</button>
+            <button class="ghost" data-idea>רעיון לארוחה</button></div></section>`;
+      }).join('')}
+      ${history.length ? `<section class="card"><h2>ימים קודמים</h2>${history.map((k) => {
+        const d = state.days[k];
+        return `<div class="row"><span>${k.split('-').reverse().join('.')}</span><span>${Object.values(d.eaten).reduce((a, b) => a + b, 0)} / ${d.target} קל׳</span></div>`;
+      }).join('')}</section>` : ''}`;
+    app.querySelector('[data-edit]').onclick = profileView;
+    for (const card of app.querySelectorAll('[data-slot]')) {
+      const slot = plan.slots.find((s) => s.id === card.dataset.slot);
+      card.querySelector('[data-eat]').onclick = () => eatDialog(slot);
+      card.querySelector('[data-idea]').onclick = () => ideaDialog(slot, Math.floor(Math.random() * 100));
+    }
+  }
+
+  function eatDialog(slot) {
+    const day = today();
+    const logged = day.eaten[slot.id];
+    dialog.innerHTML = `<h2>${slot.name}</h2>
+      <label>כמה קלוריות אכלת?<input type="number" inputmode="numeric" value="${logged ?? slot.kcal}"></label>
+      <p class="warn" role="alert"></p>
+      <div class="actions"><button data-ok>שמירה</button><button class="ghost" data-close>ביטול</button></div>
+      ${logged !== undefined ? '<div class="actions"><button class="ghost" data-undo>לא אכלתי</button></div>' : ''}`;
+    const done = () => { save(); dialog.close(); dayView(); };
+    dialog.querySelector('[data-ok]').onclick = () => {
+      const raw = dialog.querySelector('input').value;
+      const v = Math.round(Number(raw));
+      if (raw === '' || !(v >= 0 && v <= 5000)) { dialog.querySelector('.warn').textContent = 'יש להזין מספר בין 0 ל־5000'; return; }
+      day.eaten[slot.id] = v; done();
+    };
+    dialog.querySelector('[data-close]').onclick = () => dialog.close();
+    const undo = dialog.querySelector('[data-undo]');
+    if (undo) undo.onclick = () => { delete day.eaten[slot.id]; done(); };
+    dialog.showModal();
+  }
+
+  function ideaDialog(slot, index) {
+    const m = Meals.idea(slot.id, slot.kcal, index);
+    dialog.innerHTML = `<h2>${m.name}</h2>
+      <div class="muted">כ־${Math.round(m.kcal)} קלוריות · כ־${Math.round(m.protein)} ג׳ חלבון</div>
+      <ul>${m.items.map(([n, g]) => `<li>${n}: ${g} ג׳</li>`).join('')}</ul>
+      <div class="actions"><button data-next>רעיון אחר</button><button class="ghost" data-close>סגירה</button></div>`;
+    dialog.querySelector('[data-next]').onclick = () => ideaDialog(slot, index + 1);
+    dialog.querySelector('[data-close]').onclick = () => dialog.close();
+    if (!dialog.open) dialog.showModal();
+  }
+
+  // Refresh when the app returns to the foreground, so a new day starts clean.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !dialog.open && app.querySelector('[data-edit]')) dayView();
+  });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  dayView();
+})();
