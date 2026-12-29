@@ -4,6 +4,8 @@
   const dialog = document.getElementById('dialog');
   let state = load();
   let openSlot; // meal card the user tapped open
+  let viewing = null; // key of a past day being edited, null for today
+  let viewingWeek = 0;
   const THEMES = { auto: ['📱', 'אוטומטי'], light: ['☀️', 'בהיר'], dark: ['🌙', 'כהה'] };
   // "auto" leaves the choice to the phone's appearance setting.
   const applyTheme = () => {
@@ -19,7 +21,7 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const dateKey = (d = new Date()) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const today = () => (state.days[dateKey()] ||= { eaten: {} });
+  const currentDay = () => (state.days[viewing || dateKey()] ||= { eaten: {} });
   const options = (map, selected) => Object.entries(map)
     .map(([id, o]) => `<option value="${id}" ${id === selected ? 'selected' : ''}>${o.name}</option>`).join('');
 
@@ -101,40 +103,47 @@
   function dayView() {
     const plan = state.profile && Calc.plan(state.profile);
     if (!plan || plan.error) return profileView();
-    const day = today();
-    day.target = plan.kcal; day.tdee = plan.tdee; save();
+    const past = !!viewing;
+    const day = currentDay();
+    // A past day keeps the target it was logged against.
+    if (!past || day.target === undefined) { day.target = plan.kcal; day.tdee = plan.tdee; }
+    save();
+    const target = day.target;
     const total = Object.values(day.eaten).reduce((a, b) => a + b, 0);
-    const left = plan.kcal - total;
+    const left = target - total;
     // Entries without a saved protein value are estimated from their calories.
     const proteinOf = (slot) => day.eaten[slot.id] === undefined ? 0
       : day.protein?.[slot.id] ?? estimateProtein(slot, day.eaten[slot.id]);
     const protein = plan.slots.reduce((a, s) => a + proteinOf(s), 0);
     // Teens get neutral wording: no "over the limit" warnings.
     const status = left >= 0 ? `נשארו ${left} קלוריות`
-      : plan.teen ? `נאכלו היום ${total} קלוריות` : `חריגה של ${-left} קלוריות`;
+      : plan.teen ? `נאכלו ${past ? 'ביום הזה' : 'היום'} ${total} קלוריות` : `חריגה של ${-left} קלוריות`;
     const open = openSlot;
-    const askWeight = (!plan.teen || state.profile.goal === 'muscle')
+    const askWeight = !past && (!plan.teen || state.profile.goal === 'muscle')
       && state.weightSkip !== Calc.mondayKey(new Date()) && Calc.weightDue(state.weights, new Date());
-    const date = new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
-    app.innerHTML = `<header><div><p>${date}</p>
+    const date = new Date(past ? `${viewing}T12:00:00` : Date.now()).toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
+    const header = past
+      ? `<header><div><p>עריכת יום קודם</p><h1>${date}</h1></div><button class="ghost" data-back>חזרה</button></header>`
+      : `<header><div><p>${date}</p>
           <h1>${state.profile.name ? `היום של ${esc(state.profile.name)}` : 'היום שלי'}</h1></div>
         <div class="nav"><button class="ghost theme-toggle" data-theme-toggle
-          aria-label="${isDark() ? 'מעבר לתצוגה בהירה' : 'מעבר לתצוגה כהה'}">${isDark() ? '☀️' : '🌙'}</button><button class="ghost" data-summary>סיכום</button><button class="ghost" data-edit>פרטים</button></div></header>
+          aria-label="${isDark() ? 'מעבר לתצוגה בהירה' : 'מעבר לתצוגה כהה'}">${isDark() ? '☀️' : '🌙'}</button><button class="ghost" data-summary>סיכום</button><button class="ghost" data-edit>פרטים</button></div></header>`;
+    app.innerHTML = `${header}
       <section class="card summary">
-        <div class="ring" style="--p:${Math.min(100, (total / plan.kcal) * 100)}" role="img" aria-label="${total} מתוך ${plan.kcal} קלוריות">
-          <div><div class="big">${total}</div><span class="muted">מתוך ${plan.kcal} קל׳</span></div></div>
+        <div class="ring" style="--p:${Math.min(100, (total / target) * 100)}" role="img" aria-label="${total} מתוך ${target} קלוריות">
+          <div><div class="big">${total}</div><span class="muted">מתוך ${target} קל׳</span></div></div>
         <p><b>${status}</b></p>
         <div class="row protein"><b>חלבון</b><span>${protein} מתוך ${plan.protein} ג׳</span></div>
         <div class="bar"><i style="width:${Math.min(100, (protein / plan.protein) * 100)}%"></i></div>
         <div class="muted">יעד יומי: פחמימות ${plan.carbs} ג׳ · שומן ${plan.fat} ג׳</div>
-        ${plan.weeks ? `<div class="muted">למשקל המטרה: כ־${plan.weeks} שבועות (הערכה)</div>` : ''}
+        ${plan.weeks && !past ? `<div class="muted">למשקל המטרה: כ־${plan.weeks} שבועות (הערכה)</div>` : ''}
         ${plan.notes.map((t) => `<p class="warn">${t}</p>`).join('')}
       </section>
       ${askWeight ? `<section class="card weigh"><h2>⚖️ שקילה שבועית</h2>
         <p class="muted">עדיף בבוקר, לפני האוכל.</p>${weightForm()}
         <button class="ghost skip" data-skip>לא השבוע</button></section>` : ''}
-      <button class="ghost workout" data-workout aria-pressed="${!!day.workout}">${day.workout ? '✓ התאמנתי היום' : '🏋️ התאמנתי היום'}</button>
-      <h3>הארוחות של היום</h3>
+      <button class="ghost workout" data-workout aria-pressed="${!!day.workout}">${day.workout ? '✓' : '🏋️'} ${past ? 'התאמנתי ביום הזה' : 'התאמנתי היום'}</button>
+      <h3>${past ? 'הארוחות של אותו יום' : 'הארוחות של היום'}</h3>
       ${plan.slots.map((s) => {
         const ate = day.eaten[s.id];
         const skipped = !!day.skipped?.[s.id];
@@ -148,24 +157,28 @@
           <div ${open === s.id ? '' : 'hidden'}>
             <p class="muted">הקצאה: חלבון ${s.protein} ג׳ · פחמימות ${s.carbs} ג׳ · שומן ${s.fat} ג׳</p>
             <div class="actions"><button data-eat>${done ? 'עריכה' : 'אכלתי'}</button>
-              <button class="ghost" data-idea>רעיון לארוחה</button>
+              ${past ? '' : '<button class="ghost" data-idea>רעיון לארוחה</button>'}
               ${done ? '' : `<button class="ghost" ${skipped ? 'data-unskip>ביטול הדילוג' : 'data-skip-meal>דילגתי'}</button>`}</div>
             ${skipped && plan.teen && state.profile.goal === 'muscle' ? '<p class="muted">דילוג על ארוחה מקשה על בניית שריר. אם אפשר, השלימו בארוחה הבאה.</p>' : ''}
           </div></section>`;
       }).join('')}`;
-    app.querySelector('[data-edit]').onclick = profileView;
+    if (past) app.querySelector('[data-back]').onclick = () => { viewing = null; openSlot = undefined; summaryView(viewingWeek); };
+    else {
+      app.querySelector('[data-edit]').onclick = profileView;
     bindWeight(dayView);
     const skip = app.querySelector('[data-skip]');
     if (skip) skip.onclick = () => { state.weightSkip = Calc.mondayKey(new Date()); save(); dayView(); };
+      app.querySelector('[data-summary]').onclick = () => summaryView(0);
+      app.querySelector('[data-theme-toggle]').onclick = () => {
+        state.theme = isDark() ? 'light' : 'dark'; save(); applyTheme(); dayView();
+      };
+    }
     app.querySelector('[data-workout]').onclick = () => { day.workout = !day.workout; save(); dayView(); };
-    app.querySelector('[data-theme-toggle]').onclick = () => {
-      state.theme = isDark() ? 'light' : 'dark'; save(); applyTheme(); dayView();
-    };
-    app.querySelector('[data-summary]').onclick = () => summaryView(0);
     for (const card of app.querySelectorAll('[data-slot]')) {
       const slot = plan.slots.find((s) => s.id === card.dataset.slot);
       card.querySelectorAll('[data-eat]').forEach((button) => { button.onclick = () => eatDialog(slot); });
-      card.querySelector('[data-idea]').onclick = () => ideaDialog(slot, Math.floor(Math.random() * 100));
+      const idea = card.querySelector('[data-idea]');
+      if (idea) idea.onclick = () => ideaDialog(slot, Math.floor(Math.random() * 100));
       const skipMeal = card.querySelector('[data-skip-meal]');
       if (skipMeal) skipMeal.onclick = () => {
         day.eaten[slot.id] = 0; (day.protein ||= {})[slot.id] = 0; (day.skipped ||= {})[slot.id] = true;
@@ -247,6 +260,7 @@
       ${building ? `<section class="counts single">${count(w.days.filter((d) => d.reached).length, 'ימים שהגעת ליעד', 'deficit')}</section>` : ''}
       <section class="card">
         <p><b>🏋️ ${workoutCount(w.days.filter((d) => state.days[d.key]?.workout).length)}</b></p>
+        <p class="muted">לחיצה על יום פותחת אותו לעריכה.</p>
         <p>${w.full} מתוך 7 ימים עם רישום מלא${w.average === null ? '' : ` · ממוצע ${w.average} קל׳`}</p>
         ${w.days.map((d) => {
           const reached = building && d.reached;
@@ -254,7 +268,8 @@
           const trained = !!state.days[d.key]?.workout;
           const name = d.date.toLocaleDateString('he-IL', { weekday: 'long' });
           return `<div class="row day"><button class="train" data-train="${d.key}" aria-pressed="${trained}"
-              aria-label="אימון ב${name}" ${d.key > Calc.dayKey(new Date()) ? 'disabled' : ''}>🏋️</button><span>${d.date.toLocaleDateString('he-IL', { weekday: 'long' })} ${short(d.date)}${d.skipped ? '<small class="muted">דולגה ארוחה</small>' : ''}</span>
+              aria-label="אימון ב${name}" ${d.key > Calc.dayKey(new Date()) ? 'disabled' : ''}>🏋️</button><button class="open-day" data-open="${d.key}"
+              ${d.key > Calc.dayKey(new Date()) ? 'disabled' : ''}>${name} ${short(d.date)}${d.key > Calc.dayKey(new Date()) ? '' : ' ✎'}${d.skipped ? '<small class="muted">דולגה ארוחה</small>' : ''}</button>
             <span class="muted">${d.total ? `${d.total} קל׳` : ''}</span>
             <span class="tag ${status}">${reached ? '✓ הגעת ליעד' : plan.teen && status === 'target' ? '✓ נרשם' : STATUS[status]}</span></div>`;
         }).join('')}
@@ -265,6 +280,12 @@
       <p class="muted">יום נספר רק כשסומנו בוקר, צהריים וערב. אם דילגתם על ארוחה, סמנו "דילגתי".${plan.teen ? '' : ' "בגירעון" הוא פחות ממה שהגוף צורך לפי ההערכה, בלי לעבור את היעד.'}</p>`;
     app.querySelector('[data-back]').onclick = dayView;
     bindWeight(() => summaryView(offset, true));
+    app.querySelectorAll('[data-open]').forEach((button) => {
+      button.onclick = () => {
+        viewing = button.dataset.open === dateKey() ? null : button.dataset.open;
+        viewingWeek = offset; openSlot = undefined; dayView(); scrollTo(0, 0);
+      };
+    });
     app.querySelectorAll('[data-train]').forEach((button) => {
       button.onclick = () => {
         const d = (state.days[button.dataset.train] ||= { eaten: {} });
@@ -279,7 +300,7 @@
   const estimateProtein = (slot, kcal) => Math.round((slot.protein * kcal) / slot.kcal) || 0;
 
   function eatDialog(slot) {
-    const day = today();
+    const day = currentDay();
     const skipped = !!day.skipped?.[slot.id];
     const logged = skipped ? undefined : day.eaten[slot.id];
     dialog.innerHTML = `<h2>${slot.name}</h2>
