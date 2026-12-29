@@ -10,6 +10,7 @@
 פיתה,פיתות|270|9|90
 לחמניה,לחמנייה,לחמניות|280|9|80
 חלה|290|9|40
+כריך,כריכים,סנדוויץ,סנדוויצ,סנדביץ,סנדוויצים|200|9|150
 באגט|270|9|100
 בייגל,בייגלה|280|10|90
 טורטיה,טורטייה|310|8|60
@@ -94,6 +95,7 @@
 תפוז,תפוזים|47|0.9|150
 קלמנטינה,קלמנטינות,מנדרינה|53|0.8|80
 אגס,אגסים|57|0.4|170
+אפרסמון,אפרסמונים|70|0.6|170
 ענבים|69|0.7|150|150
 אבטיח|30|0.6|300|150
 מלון|34|0.8|250|160
@@ -197,8 +199,12 @@
       } else if (words[f.end] === 'וחצי' || words[f.end] === 'ורבע') { after.push(words[f.end]); used.add(f.end); }
       const negated = ['בלי', 'ללא'].includes(words[f.start - 1]);
       if (negated) { used.add(f.start - 1); return; }
-      const g = Math.min(2000, grams([...before, ...after], f.food, !before.length));
-      items.push({ name: f.food.name, grams: Math.round(g), kcal: (g * f.food.kcal) / 100, protein: (g * f.food.protein) / 100 });
+      // "כריך עם טונה" counts the filling separately, so the sandwich is only its two slices of bread.
+      const next = words[f.end] || '';
+      const filled = f.food.name === 'כריך' && (next === 'עם' || (found[k + 1]?.start === f.end && !next.startsWith('ו')));
+      const food = filled ? { ...FOODS.get('לחם'), name: 'לחם לכריך', unit: 70 } : f.food;
+      const g = Math.min(2000, grams([...before, ...after], food, !before.length));
+      items.push({ name: food.name, grams: Math.round(g), kcal: (g * food.kcal) / 100, protein: (g * food.protein) / 100 });
     });
     const unknown = words.filter((w, i) => !used.has(i) && !IGNORED.has(w) && !IGNORED.has(w.replace(/^ו/, '')) && !isQuantity(w));
     const sum = (key) => Math.round(items.reduce((a, x) => a + x[key], 0));

@@ -37,3 +37,10 @@ test('instant coffee spellings', () => {
   for (const t of ['נסקפה', 'נס קפה', 'כוס נס']) assert.strictEqual(estimate(t).items[0].name, 'קפה', t);
   for (const t of ['נסקפה עם חלב', 'נס עם חלב']) assert.deepStrictEqual(got(t), [['קפה עם חלב', 220]], t);
 });
+
+test('sandwich and persimmon', () => {
+  assert.deepStrictEqual(got('כריך ואפרסמון'), [['כריך', 150], ['אפרסמון', 170]]);
+  assert.deepStrictEqual(got('2 כריכים'), [['כריך', 300]]);
+  assert.deepStrictEqual(got('כריך עם גבינה צהובה'), [['לחם לכריך', 70], ['גבינה צהובה', 25]]);
+  assert.deepStrictEqual(got('כריך טונה'), [['לחם לכריך', 70], ['טונה', 110]]);
+});

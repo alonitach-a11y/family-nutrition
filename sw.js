@@ -1,5 +1,5 @@
 // Network first, revalidating with the server so updates arrive at once; cache as the offline fallback.
-const CACHE = 'nutrition-v23';
+const CACHE = 'nutrition-v24';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'calc.js', 'meals.js', 'foods.js', 'config.js', 'photo.js', 'manifest.webmanifest', 'icons/icon-180.png'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
